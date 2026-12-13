@@ -77,3 +77,8 @@ class AdminSettingCRUD:
         db.commit()
         db.refresh(setting)
         return setting
+
+    @staticmethod
+    def delete(db: Session, setting: AdminSetting) -> None:
+        db.delete(setting)
+        db.commit()

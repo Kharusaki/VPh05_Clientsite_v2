@@ -65,6 +65,10 @@ class BehaviorMetricCRUD:
         return db.execute(statement).scalars().all()
 
     @staticmethod
+    def get(db: Session, metric_id: int) -> BehaviorMetric | None:
+        return db.get(BehaviorMetric, metric_id)
+
+    @staticmethod
     def get_by_application(
         db: Session,
         application_id: int,
@@ -81,3 +85,8 @@ class BehaviorMetricCRUD:
         db.commit()
         db.refresh(metric)
         return metric
+
+    @staticmethod
+    def delete(db: Session, metric: BehaviorMetric) -> None:
+        db.delete(metric)
+        db.commit()

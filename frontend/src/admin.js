@@ -89,8 +89,44 @@ function createServiceCard(service) {
   created.className = "service-card__date";
   created.textContent = `Добавлено: ${formatDate(service.created_at)}`;
 
-  card.append(top, name, range, budget, created);
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.className = "service-card__delete";
+  deleteButton.textContent = "Удалить";
+  deleteButton.setAttribute(
+    "aria-label",
+    `Удалить тип услуги «${service.service_name}»`,
+  );
+  deleteButton.addEventListener("click", () => deleteService(service, deleteButton));
+
+  const footer = document.createElement("div");
+  footer.className = "service-card__footer";
+  footer.append(created, deleteButton);
+
+  card.append(top, name, range, budget, footer);
   return card;
+}
+
+async function deleteService(service, button) {
+  const confirmed = window.confirm(
+    `Удалить тип услуги «${service.service_name}»? Это действие необратимо.`,
+  );
+  if (!confirmed) {
+    return;
+  }
+
+  clearError();
+  button.disabled = true;
+  button.textContent = "Удаляем…";
+
+  try {
+    await apiRequest(`/service-types/${service.id}`, { method: "DELETE" });
+    await loadAdminSettings();
+  } catch (error) {
+    showError(error.message);
+    button.disabled = false;
+    button.textContent = "Удалить";
+  }
 }
 
 function renderEmptyState() {
@@ -106,7 +142,7 @@ function renderEmptyState() {
 
   const text = document.createElement("p");
   text.textContent =
-    "Добавьте первую услугу через Swagger — она сразу появится в форме на главной странице.";
+    "Создайте первый тип услуги через Swagger — он сразу появится в форме на главной странице.";
 
   const link = document.createElement("a");
   link.className = "button-ghost button-ghost--accent";
@@ -139,7 +175,7 @@ async function loadAdminSettings() {
   catalogMeta.textContent = "Загрузка…";
 
   try {
-    const data = await apiRequest("/admin-settings/");
+    const data = await apiRequest("/service-types/");
     const services = Array.isArray(data) ? data : [];
 
     servicesCount.textContent = String(services.length);

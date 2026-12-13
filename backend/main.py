@@ -37,7 +37,9 @@ app = FastAPI(
 )
 
 app.include_router(admin_settings.router)
+app.include_router(admin_settings.legacy_router)
 app.include_router(applications.router)
+app.include_router(applications.legacy_router)
 app.include_router(behavior_metrics.router)
 
 

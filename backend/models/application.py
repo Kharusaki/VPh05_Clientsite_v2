@@ -1,25 +1,13 @@
-"""Модель и CRUD для клиентских заявок.
+"""Модель и CRUD для заявок на услуги.
 
 SQL для создания таблицы:
 
 CREATE TABLE applications (
     id SERIAL PRIMARY KEY,
-    last_name VARCHAR(100) NOT NULL,
-    first_name VARCHAR(100) NOT NULL,
-    middle_name VARCHAR(100),
-    niche VARCHAR(255) NOT NULL,
-    company_size VARCHAR(100) NOT NULL,
-    task_volume VARCHAR(100) NOT NULL,
-    client_role VARCHAR(100) NOT NULL,
-    business_size VARCHAR(100) NOT NULL,
-    need_volume VARCHAR(100) NOT NULL,
-    deadline VARCHAR(100) NOT NULL,
-    task_type VARCHAR(100) NOT NULL,
-    product_interest VARCHAR(255) NOT NULL,
+    client_name VARCHAR(150) NOT NULL,
+    contact VARCHAR(255) NOT NULL,
     budget VARCHAR(100) NOT NULL,
-    preferred_contact_method VARCHAR(255) NOT NULL,
-    preferred_contact_time VARCHAR(100) NOT NULL,
-    comments TEXT,
+    comment TEXT,
     service_id INTEGER NOT NULL REFERENCES admin_settings(id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -36,29 +24,15 @@ from schemas.application import ApplicationCreate
 
 
 class Application(Base):
-    """Заявка клиента, связанная с выбранной услугой."""
+    """Заявка клиента на выбранный тип услуги."""
 
     __tablename__ = "applications"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    last_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    first_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    middle_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
-
-    niche: Mapped[str] = mapped_column(String(255), nullable=False)
-    company_size: Mapped[str] = mapped_column(String(100), nullable=False)
-    task_volume: Mapped[str] = mapped_column(String(100), nullable=False)
-    client_role: Mapped[str] = mapped_column(String(100), nullable=False)
-    business_size: Mapped[str] = mapped_column(String(100), nullable=False)
-    need_volume: Mapped[str] = mapped_column(String(100), nullable=False)
-    deadline: Mapped[str] = mapped_column(String(100), nullable=False)
-    task_type: Mapped[str] = mapped_column(String(100), nullable=False)
-    product_interest: Mapped[str] = mapped_column(String(255), nullable=False)
-
+    client_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    contact: Mapped[str] = mapped_column(String(255), nullable=False)
     budget: Mapped[str] = mapped_column(String(100), nullable=False)
-    preferred_contact_method: Mapped[str] = mapped_column(String(255), nullable=False)
-    preferred_contact_time: Mapped[str] = mapped_column(String(100), nullable=False)
-    comments: Mapped[str | None] = mapped_column(Text, nullable=True)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     service_id: Mapped[int] = mapped_column(
         ForeignKey("admin_settings.id", ondelete="RESTRICT"),
@@ -80,7 +54,7 @@ class Application(Base):
 
 
 class ApplicationCRUD:
-    """Операции чтения и создания заявок."""
+    """Операции чтения, создания и удаления заявок."""
 
     @staticmethod
     def get_all(db: Session) -> Sequence[Application]:
@@ -92,9 +66,21 @@ class ApplicationCRUD:
         return db.get(Application, application_id)
 
     @staticmethod
+    def count_by_service(db: Session, service_id: int) -> int:
+        statement = select(func.count()).select_from(Application).where(
+            Application.service_id == service_id
+        )
+        return int(db.execute(statement).scalar_one())
+
+    @staticmethod
     def create(db: Session, payload: ApplicationCreate) -> Application:
         application = Application(**payload.model_dump())
         db.add(application)
         db.commit()
         db.refresh(application)
         return application
+
+    @staticmethod
+    def delete(db: Session, application: Application) -> None:
+        db.delete(application)
+        db.commit()

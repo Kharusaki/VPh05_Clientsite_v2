@@ -46,8 +46,9 @@
             </p>
             <h1>Админ-панель</h1>
             <p class="admin-hero__lead">
-              Здесь отображается каталог услуг, который формирует выпадающий
-              список на клиентском сайте. Наполнение выполняется через Swagger.
+              Здесь отображается каталог типов услуг, который формирует
+              выпадающий список на клиентском сайте. Создание и удаление
+              выполняются через Swagger или кнопку на карточке.
             </p>
           </div>
           <div class="admin-actions">
@@ -94,7 +95,7 @@
             <strong class="summary-card__value summary-card__value--small">
               <span class="status-pill" id="api-status">Проверяем…</span>
             </strong>
-            <span class="summary-card__hint">GET /api/admin-settings/</span>
+            <span class="summary-card__hint">GET /api/service-types/</span>
           </article>
         </section>
 
@@ -102,7 +103,7 @@
           <div class="admin-section__head">
             <div>
               <p class="section-kicker">Каталог</p>
-              <h2 id="catalog-title">Услуги и бюджетные диапазоны</h2>
+              <h2 id="catalog-title">Типы услуг и бюджетные диапазоны</h2>
             </div>
             <span class="admin-section__meta" id="catalog-meta">Загрузка…</span>
           </div>
@@ -119,11 +120,11 @@
         <section class="instruction-card" aria-labelledby="instruction-title">
           <div class="instruction-card__copy">
             <p class="section-kicker">Порядок действий</p>
-            <h2 id="instruction-title">Как добавить услугу</h2>
+            <h2 id="instruction-title">Как добавить тип услуги</h2>
             <ol class="instruction-list">
               <li>Откройте Swagger по кнопке выше.</li>
               <li>
-                Найдите <code>POST /admin-settings/</code> и нажмите
+                Найдите <code>POST /service-types/</code> и нажмите
                 <code>Try it out</code>.
               </li>
               <li>
@@ -132,6 +133,11 @@
                 не заполнять — подпись создастся автоматически.
               </li>
               <li>Вернитесь на эту страницу и нажмите «Обновить данные».</li>
+              <li>
+                Удалить запись можно кнопкой на карточке или запросом
+                <code>DELETE /service-types/{id}</code>. Если по услуге уже есть
+                заявки, удаление вернёт <code>409</code>.
+              </li>
             </ol>
           </div>
           <pre class="code-sample"><code>{

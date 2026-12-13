@@ -161,7 +161,7 @@ function renderServices() {
     serviceHint.textContent = `Доступно услуг: ${services.length}. После выбора диапазон бюджета настроится автоматически.`;
   } else {
     serviceHint.textContent =
-      "Список пуст. Администратор может добавить услуги через Swagger (/docs).";
+      "Список пуст. Администратор может создать типы услуг через Swagger (/docs).";
   }
 }
 
@@ -170,7 +170,7 @@ async function loadServices() {
   submitButton.disabled = true;
 
   try {
-    const data = await apiRequest("/admin-settings/");
+    const data = await apiRequest("/service-types/");
     services = Array.isArray(data) ? data : [];
     renderServices();
   } catch (error) {
@@ -205,24 +205,10 @@ function collectPayload() {
   };
 
   return {
-    last_name: String(values.last_name || "").trim(),
-    first_name: String(values.first_name || "").trim(),
-    middle_name: optionalText(values.middle_name),
-    niche: String(values.niche || "").trim(),
-    company_size: String(values.company_size || "").trim(),
-    task_volume: String(values.task_volume || "").trim(),
-    client_role: String(values.client_role || "").trim(),
-    business_size: String(values.business_size || "").trim(),
-    need_volume: String(values.need_volume || "").trim(),
-    deadline: String(values.deadline || "").trim(),
-    task_type: String(values.task_type || "").trim(),
-    product_interest: String(values.product_interest || "").trim(),
+    client_name: String(values.client_name || "").trim(),
+    contact: String(values.contact || "").trim(),
     budget: formatMoney(Number(budgetSlider.value)),
-    preferred_contact_method: String(
-      values.preferred_contact_method || "",
-    ).trim(),
-    preferred_contact_time: String(values.preferred_contact_time || "").trim(),
-    comments: optionalText(values.comments),
+    comment: optionalText(values.comment),
     service_id: Number(values.service_id),
   };
 }
@@ -274,7 +260,7 @@ form.addEventListener("submit", async (event) => {
   setSubmittingState(true);
 
   try {
-    const application = await apiRequest("/applications/", {
+    const application = await apiRequest("/service-requests/", {
       method: "POST",
       body: JSON.stringify(payload),
     });

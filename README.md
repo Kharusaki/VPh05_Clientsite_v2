@@ -127,13 +127,30 @@ docker compose exec backend python -c "from core.database import engine; from sq
 
 Ожидаемые ответы: `{"status":"ok"}`, HTML главной страницы и `1`.
 
-## 5. Наполнение услуг через Swagger
+## 5. Создание типов услуг через Swagger
 
-Услуги **не создаются кодом** и не заполняются демо-данными: их вручную
+Типы услуг **не создаются кодом** и не заполняются демо-данными: их вручную
 добавляет пользователь — иначе выпадающий список на сайте будет пустым.
 
+| Метод | Адрес через Nginx | Назначение |
+| --- | --- | --- |
+| `GET` | `/api/service-types/` | Список типов услуг |
+| `POST` | `/api/service-types/` | Создать тип услуги |
+| `DELETE` | `/api/service-types/{id}` | Удалить тип услуги |
+| `GET` | `/api/service-requests/` | Список заявок на услуги |
+| `POST` | `/api/service-requests/` | Создать заявку на услугу |
+| `DELETE` | `/api/service-requests/{id}` | Удалить заявку и её метрики |
+| `GET` | `/api/behavior-metrics/` | Список поведенческих метрик |
+| `POST` | `/api/behavior-metrics/` | Сохранить метрики заявки |
+| `DELETE` | `/api/behavior-metrics/{id}` | Удалить запись метрик |
+
+Старые адреса `/api/admin-settings/` и `/api/applications/` продолжают
+работать для обратной совместимости, но скрыты из Swagger.
+
+### Создание
+
 1. Откройте `http://localhost:8080/docs`.
-2. Найдите `POST /admin-settings/` → **Try it out**.
+2. Найдите `POST /service-types/` → **Try it out**.
 3. Отправьте тело:
 
 ```json
@@ -144,26 +161,39 @@ docker compose exec backend python -c "from core.database import engine; from sq
 }
 ```
 
-4. Повторите для ещё двух услуг с другими диапазонами. Поле `budget_range`
-   необязательно: при отсутствии оно сформируется как `150 000 – 300 000 ₽`.
-5. Выполните `GET /admin-settings/` → **Execute**: должен вернуться полный
+4. Повторите для ещё двух типов услуг с другими диапазонами. Поле
+   `budget_range` необязательно: при отсутствии оно сформируется как
+   `150 000 – 300 000 ₽`.
+5. Выполните `GET /service-types/` → **Execute**: должен вернуться полный
    список.
-6. Обновите главную страницу — услуги появятся в выпадающем списке, а
-   ползунок бюджета подстроится под выбранную услугу.
+6. Обновите главную страницу — типы услуг появятся в выпадающем списке, а
+   ползунок бюджета подстроится под выбранный.
+
+### Удаление
+
+- В Swagger: `DELETE /service-types/{id}` → укажите `id` → **Execute**.
+- Или на странице `http://localhost:8080/admin`: кнопка «Удалить» на карточке.
+- Если по типу услуги уже есть заявки, API вернёт `409` и не даст удалить
+  запись, чтобы не потерять историю. Сначала удалите заявки
+  (`DELETE /service-requests/{id}`).
 
 ## 6. Проверка работы сайта
 
 1. Откройте `http://localhost:8080`.
 2. Убедитесь, что загрузились стили: белый/тёплый фон, золотые кнопки,
    плавающие круги, форма с ползунком.
-3. Выберите услугу — диапазон и подпись бюджета подстроятся.
-4. Заполните обязательные поля и нажмите «Отправить заявку».
-5. Должно появиться сообщение: **«Заявка отправлена! Мы свяжемся с вами в
-   ближайшее время.»**
+3. Выберите тип услуги — диапазон и подпись бюджета подстроятся.
+4. Заполните минимальный набор полей:
+   - имя и фамилия (`client_name`);
+   - телефон или e-mail (`contact`);
+   - бюджет (ползунок формирует `budget`);
+   - комментарий (`comment`) — необязательно.
+5. Нажмите «Отправить заявку». Должно появиться сообщение:
+   **«Заявка отправлена! Мы свяжемся с вами в ближайшее время.»**
 6. После успешной заявки фронтенд автоматически отправляет поведенческие
    метрики (`POST /behavior-metrics/`).
 7. Откройте `http://localhost:8080/admin` — страница настроек без авторизации
-   покажет услуги из базы.
+   покажет каталог типов услуг и позволит удалить неиспользуемые записи.
 
 ## 7. Проверка данных в PostgreSQL
 
@@ -172,13 +202,13 @@ docker compose exec backend python -c "from core.database import engine; from sq
 ```powershell
 # Последние заявки
 docker compose exec db psql -U app_user -d applications_db `
-  -c "SELECT id, last_name, first_name, service_id, budget, preferred_contact_method, created_at FROM applications ORDER BY id DESC;"
+  -c "SELECT id, client_name, contact, service_id, budget, comment, created_at FROM applications ORDER BY id DESC;"
 
 # Поведенческие метрики (1:1 к заявке)
 docker compose exec db psql -U app_user -d applications_db `
   -c "SELECT id, application_id, time_on_page, button_clicks, return_count, created_at FROM behavior_metrics ORDER BY id DESC;"
 
-# Услуги
+# Типы услуг
 docker compose exec db psql -U app_user -d applications_db `
   -c "SELECT id, service_name, budget_min, budget_max, budget_range FROM admin_settings ORDER BY id;"
 ```
@@ -189,9 +219,13 @@ docker compose exec db psql -U app_user -d applications_db `
 Проверка API через публичный Nginx:
 
 ```powershell
-Invoke-RestMethod http://localhost:8080/api/admin-settings/
-Invoke-RestMethod http://localhost:8080/api/applications/
+Invoke-RestMethod http://localhost:8080/api/service-types/
+Invoke-RestMethod http://localhost:8080/api/service-requests/
 Invoke-RestMethod http://localhost:8080/api/behavior-metrics/
+
+# Удаление (204 No Content — тело ответа пустое)
+Invoke-RestMethod http://localhost:8080/api/service-requests/1 -Method Delete
+Invoke-RestMethod http://localhost:8080/api/service-types/1 -Method Delete
 ```
 
 ## 8. Пересборка и обновление
@@ -217,6 +251,27 @@ docker compose down -v
 
 После изменения Python-кода достаточно `docker compose up -d --build backend`.
 После изменения фронтенда — `docker compose up -d --build frontend nginx`.
+
+### Изменение схемы базы
+
+Alembic-миграций нет: таблицы создаются через `Base.metadata.create_all` при
+старте `backend`. Если вы изменили поля модели, `create_all` **не обновит**
+уже существующую таблицу. Для чистой пересборки:
+
+```powershell
+docker compose down -v
+docker compose up -d --build
+```
+
+Если нужно сохранить каталог типов услуг и пересоздать только заявки:
+
+```powershell
+docker compose exec db psql -U app_user -d applications_db `
+  -c "DROP TABLE IF EXISTS behavior_metrics, applications CASCADE;"
+docker compose restart backend
+```
+
+Заявки и метрики будут удалены, типы услуг останутся.
 
 ## 9. Сборка: типовые проблемы
 
@@ -281,10 +336,10 @@ docker compose logs --tail=100 nginx
 Скорее всего `backend` ещё не стал `healthy` или упал на подключении к БД.
 Дождитесь `healthy` либо перезапустите: `docker compose restart backend`.
 
-### 9.6. Список услуг пуст
+### 9.6. Список типов услуг пуст
 
-Это ожидаемо до ручного заполнения через Swagger (раздел 5). Создайте
-услуги и обновите страницу.
+Это ожидаемо до ручного заполнения через Swagger (раздел 5). Создайте типы
+услуг и обновите страницу.
 
 ### 9.7. Нужно сбросить окружение полностью
 
@@ -320,7 +375,7 @@ docker compose config
 
 Полезно знать:
 
-- `backend` пишет в лог строки `Application created: id=...` и
+- `backend` пишет в лог строки `Service request created: id=...` и
   `Behavior metric created: ...` — по ним видно, что заявка и метрики
   действительно сохранены.
 - Swagger использует `servers: /api`, поэтому запросы из **Try it out** идут
@@ -328,7 +383,7 @@ docker compose config
 - Внутри контейнеров нет `localhost` для соседних сервисов — только имена
   `db`, `backend`, `frontend`.
 
-## 11. Закрытие Swagger после наполнения услуг
+## 11. Закрытие Swagger после наполнения каталога
 
 Swagger открыт временно — отдельным файлом `nginx/snippets/docs.conf`.
 Чтобы закрыть доступ:
@@ -367,8 +422,8 @@ docker compose exec nginx nginx -s reload
 │   └── src/
 │       ├── index.html          # главная: шапка бизнеса + форма
 │       ├── admin.html          # страница настроек
-│       ├── index.js            # услуги, ползунок, POST заявки
-│       ├── admin.js            # список услуг из API
+│       ├── index.js            # типы услуг, ползунок, POST заявки
+│       ├── admin.js            # каталог типов услуг, удаление
 │       ├── api.js              # клиент /api
 │       └── styles.css          # белая тема, золото, анимация кругов
 └── nginx/
@@ -382,9 +437,9 @@ docker compose exec nginx nginx -s reload
 - Бэкенд и БД приватные: их порты не опубликованы, доступ только через
   Nginx (API) или `docker compose exec` (БД).
 - `/docs`, `/openapi.json` и `/redoc` открыты **временно** для первичного
-  наполнения услуг; после настройки их нужно закрыть (раздел 11).
-- Авторизации нет: `/admin` — внутренняя страница настроек, не предназначенная
-  для публикации.
+  наполнения каталога; после настройки их нужно закрыть (раздел 11).
+- Авторизации нет: `/admin` — внутренняя страница настроек с возможностью
+  удаления, не предназначенная для публикации.
 - Нет Alembic-миграций: таблицы создаются через `Base.metadata.create_all` при
   старте контейнера `backend`.
 - Нет HTTPS, домена и rate limiting — для production нужен внешний reverse
@@ -392,5 +447,8 @@ docker compose exec nginx nginx -s reload
 - Поведенческие метрики приблизительные (время на странице, клики, возвраты,
   сэмплирование курсора). Они отправляются один раз после успешной заявки;
   при сетевой ошибке заявка остаётся сохранённой.
-- Услуги и скриншоты добавляет пользователь: проект не создаёт демо-услуги,
+- Типы услуг и скриншоты добавляет пользователь: проект не создаёт демо-услуги,
   fixtures и не прикладывает изображения.
+- Старые адреса `/api/admin-settings/` и `/api/applications/` оставлены только
+  для совместимости и не отображаются в Swagger; используйте
+  `/api/service-types/` и `/api/service-requests/`.

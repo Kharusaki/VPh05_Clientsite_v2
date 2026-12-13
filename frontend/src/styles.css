@@ -1090,10 +1090,45 @@ p {
   font-size: 10.5px;
 }
 
+.service-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
 .service-card__date {
-  margin: 10px 0 0;
+  margin: 0;
   color: var(--muted);
   font-size: 10px;
+}
+
+.service-card__delete {
+  padding: 5px 10px;
+  border: 1px solid rgba(139, 58, 52, 0.28);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--danger);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease;
+}
+
+.service-card__delete:hover {
+  border-color: rgba(139, 58, 52, 0.5);
+  background: var(--danger-wash);
+}
+
+.service-card__delete:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 .service-card--loading {
