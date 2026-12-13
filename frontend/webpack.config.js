@@ -43,24 +43,5 @@ module.exports = (_, argv) => {
         inject: "body",
       }),
     ],
-    devServer: {
-      port: 3000,
-      hot: true,
-      open: false,
-      historyApiFallback: {
-        rewrites: [{ from: /^\/admin\/?$/, to: "/admin.html" }],
-      },
-      client: {
-        overlay: true,
-      },
-      proxy: [
-        {
-          context: ["/api"],
-          target: "http://localhost:8000",
-          changeOrigin: true,
-          pathRewrite: { "^/api": "" },
-        },
-      ],
-    },
   };
 };
