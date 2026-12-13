@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Aurelia — приватная консалтинговая практика. Оставьте заявку на стратегическую сессию."
+    />
+    <meta name="theme-color" content="#faf9f6" />
+    <title>Aurelia — стратегический консалтинг</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FAF9F6'/%3E%3Cpath d='M18 46 32 17l14 29h-8l-6-13-6 13z' fill='%23C9A227'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div class="ambient" aria-hidden="true">
+      <span class="orb orb--1"></span>
+      <span class="orb orb--2"></span>
+      <span class="orb orb--3"></span>
+      <span class="orb orb--4"></span>
+    </div>
+
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Aurelia">
+          <span class="brand__mark">A</span>
+          <span class="brand__name">Aurelia</span>
+        </a>
+        <nav class="topbar__nav" aria-label="Основная навигация">
+          <span class="topbar__note">Приватная практика · с 2014</span>
+          <a class="text-link" href="/admin">Настройки</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero__copy">
+            <p class="eyebrow">
+              <span class="eyebrow__line" aria-hidden="true"></span>
+              Стратегия. Система. Результат.
+            </p>
+            <h1 id="hero-title">
+              Решения, которые<br />
+              <span class="accent">держат планку.</span>
+            </h1>
+            <p class="hero__lead">
+              Помогаем собственникам и руководителям превращать сложные задачи
+              в ясную стратегию, сильную команду и измеримый рост.
+            </p>
+
+            <div class="hero__proof" aria-label="Принципы работы">
+              <div class="proof-item">
+                <span class="proof-item__number">01</span>
+                <span class="proof-item__text">Конфиденциально</span>
+              </div>
+              <div class="proof-item">
+                <span class="proof-item__number">02</span>
+                <span class="proof-item__text">По существу</span>
+              </div>
+              <div class="proof-item">
+                <span class="proof-item__number">03</span>
+                <span class="proof-item__text">С измеримым эффектом</span>
+              </div>
+            </div>
+
+            <blockquote class="hero__quote">
+              «Сначала — точный диагноз. Затем — решение, которое работает
+              в реальной жизни, а не только на слайдах».
+            </blockquote>
+          </div>
+
+          <div class="form-card" id="application-card">
+            <div class="form-card__head">
+              <span class="card-kicker">Заявка на консультацию</span>
+              <h2>Расскажите о задаче</h2>
+              <p>
+                Заполните короткую анкету — мы вернёмся с предложением
+                о следующем шаге.
+              </p>
+            </div>
+
+            <div
+              class="alert alert--error"
+              id="form-error"
+              role="alert"
+              aria-live="assertive"
+              hidden
+            ></div>
+
+            <form id="application-form" class="application-form" method="post">
+              <div class="form-section">
+                <div class="section-heading">
+                  <span class="section-heading__index">01</span>
+                  <span class="section-heading__title">Услуга</span>
+                </div>
+
+                <div class="field field--full">
+                  <label for="service-id">Выберите услугу</label>
+                  <div class="select-wrap">
+                    <select id="service-id" name="service_id" required disabled>
+                      <option value="">Загружаем список услуг…</option>
+                    </select>
+                  </div>
+                  <p class="field-note" id="service-hint" aria-live="polite">
+                    Список формируется из настроек администратора.
+                  </p>
+                </div>
+              </div>
+
+              <div class="form-section">
+                <div class="section-heading">
+                  <span class="section-heading__index">02</span>
+                  <span class="section-heading__title">Контакты</span>
+                </div>
+
+                <div class="field-grid field-grid--three">
+                  <div class="field">
+                    <label for="last-name">Фамилия</label>
+                    <input
+                      id="last-name"
+                      name="last_name"
+                      type="text"
+                      autocomplete="family-name"
+                      minlength="2"
+                      maxlength="100"
+                      placeholder="Иванова"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="first-name">Имя</label>
+                    <input
+                      id="first-name"
+                      name="first_name"
+                      type="text"
+                      autocomplete="given-name"
+                      minlength="2"
+                      maxlength="100"
+                      placeholder="Анна"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="middle-name">Отчество <span class="optional">необязательно</span></label>
+                    <input
+                      id="middle-name"
+                      name="middle_name"
+                      type="text"
+                      autocomplete="additional-name"
+                      maxlength="100"
+                      placeholder="Сергеевна"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-section">
+                <div class="section-heading">
+                  <span class="section-heading__index">03</span>
+                  <span class="section-heading__title">Бизнес и задача</span>
+                </div>
+
+                <div class="field-grid">
+                  <div class="field field--full">
+                    <label for="niche">Ниша бизнеса</label>
+                    <input
+                      id="niche"
+                      name="niche"
+                      type="text"
+                      maxlength="255"
+                      placeholder="Например, премиальная розничная сеть"
+                      required
+                    />
+                  </div>
+
+                  <div class="field">
+                    <label for="company-size">Размер компании</label>
+                    <div class="select-wrap">
+                      <select id="company-size" name="company_size" required>
+                        <option value="">Выберите</option>
+                        <option>1–10 сотрудников</option>
+                        <option>11–50 сотрудников</option>
+                        <option>51–200 сотрудников</option>
+                        <option>201–500 сотрудников</option>
+                        <option>500+ сотрудников</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="business-size">Размер бизнеса</label>
+                    <div class="select-wrap">
+                      <select id="business-size" name="business_size" required>
+                        <option value="">Выберите</option>
+                        <option>Микробизнес</option>
+                        <option>Малый бизнес</option>
+                        <option>Средний бизнес</option>
+                        <option>Крупный бизнес</option>
+                        <option>Enterprise</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="client-role">Ваша роль</label>
+                    <div class="select-wrap">
+                      <select id="client-role" name="client_role" required>
+                        <option value="">Выберите</option>
+                        <option>Сотрудник</option>
+                        <option>Руководитель</option>
+                        <option>Владелец</option>
+                        <option>Партнёр / советник</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="task-type">Тип задачи</label>
+                    <div class="select-wrap">
+                      <select id="task-type" name="task_type" required>
+                        <option value="">Выберите</option>
+                        <option>Консультация</option>
+                        <option>Аудит</option>
+                        <option>Стратегия</option>
+                        <option>Внедрение</option>
+                        <option>Сопровождение</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="task-volume">Объём задачи</label>
+                    <div class="select-wrap">
+                      <select id="task-volume" name="task_volume" required>
+                        <option value="">Выберите</option>
+                        <option>Точечная задача</option>
+                        <option>Средний проект</option>
+                        <option>Комплексный проект</option>
+                        <option>Программа изменений</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="need-volume">Объём потребности</label>
+                    <div class="select-wrap">
+                      <select id="need-volume" name="need_volume" required>
+                        <option value="">Выберите</option>
+                        <option>Один процесс</option>
+                        <option>Направление</option>
+                        <option>Несколько направлений</option>
+                        <option>Вся компания</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="deadline">Желаемый срок</label>
+                    <div class="select-wrap">
+                      <select id="deadline" name="deadline" required>
+                        <option value="">Выберите</option>
+                        <option>Срочно</option>
+                        <option>1–2 недели</option>
+                        <option>До месяца</option>
+                        <option>1–3 месяца</option>
+                        <option>Гибкий срок</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="product-interest">Интересующий продукт</label>
+                    <input
+                      id="product-interest"
+                      name="product_interest"
+                      type="text"
+                      maxlength="255"
+                      placeholder="Например, стратегическая сессия"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-section">
+                <div class="section-heading">
+                  <span class="section-heading__index">04</span>
+                  <span class="section-heading__title">Бюджет и связь</span>
+                </div>
+
+                <div class="field field--full budget-field">
+                  <div class="budget-field__head">
+                    <label for="budget-slider">Бюджет</label>
+                    <output class="budget-value" id="budget-output" for="budget-slider">
+                      Выберите услугу
+                    </output>
+                  </div>
+                  <input
+                    id="budget-slider"
+                    class="budget-slider"
+                    type="range"
+                    min="0"
+                    max="1000000"
+                    step="10000"
+                    value="500000"
+                    disabled
+                    aria-describedby="budget-caption"
+                  />
+                  <div class="budget-scale" id="budget-caption">
+                    <span id="budget-min-label">0 ₽</span>
+                    <span class="budget-scale__hint" id="budget-service-range">
+                      Диапазон выбранной услуги
+                    </span>
+                    <span id="budget-max-label">1 000 000 ₽</span>
+                  </div>
+                  <input id="budget" name="budget" type="hidden" value="" />
+                </div>
+
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="contact-method">Способ связи</label>
+                    <input
+                      id="contact-method"
+                      name="preferred_contact_method"
+                      type="text"
+                      maxlength="255"
+                      placeholder="Телефон, e-mail или Telegram"
+                      autocomplete="email"
+                      required
+                    />
+                  </div>
+
+                  <div class="field">
+                    <label for="contact-time">Удобное время</label>
+                    <div class="select-wrap">
+                      <select id="contact-time" name="preferred_contact_time" required>
+                        <option value="">Выберите</option>
+                        <option>Утром (9–12)</option>
+                        <option>Днём (12–17)</option>
+                        <option>Вечером (17–20)</option>
+                        <option>Любое время</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field field--full">
+                    <label for="comments">Комментарии <span class="optional">необязательно</span></label>
+                    <textarea
+                      id="comments"
+                      name="comments"
+                      rows="4"
+                      maxlength="4000"
+                      placeholder="Коротко о контексте, ожиданиях или ограничениях"
+                    ></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <button class="submit-button" id="submit-button" type="submit" disabled>
+                <span class="submit-button__label">Отправить заявку</span>
+                <span class="submit-button__arrow" aria-hidden="true">→</span>
+              </button>
+              <p class="form-footnote">
+                Нажимая кнопку, вы соглашаетесь на обработку данных
+                исключительно для ответа на заявку.
+              </p>
+            </form>
+
+            <div class="success-panel" id="success-panel" role="status" aria-live="polite" hidden>
+              <span class="success-panel__icon" aria-hidden="true">✓</span>
+              <h3>Заявка отправлена!</h3>
+              <p id="success-message">Мы свяжемся с вами в ближайшее время.</p>
+              <button class="button-ghost" id="new-request-button" type="button">
+                Оставить ещё одну заявку
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <p>© <span id="current-year">2026</span> Aurelia Advisory</p>
+        <p>Конфиденциально. По существу.</p>
+      </footer>
+    </div>
+  </body>
+</html>

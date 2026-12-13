@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#faf9f6" />
+    <title>Aurelia — админ-панель</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FAF9F6'/%3E%3Cpath d='M18 46 32 17l14 29h-8l-6-13-6 13z' fill='%23C9A227'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div class="ambient" aria-hidden="true">
+      <span class="orb orb--1"></span>
+      <span class="orb orb--2"></span>
+      <span class="orb orb--3"></span>
+      <span class="orb orb--4"></span>
+    </div>
+
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Aurelia">
+          <span class="brand__mark">A</span>
+          <span class="brand__name">Aurelia</span>
+        </a>
+        <nav class="topbar__nav" aria-label="Навигация админ-панели">
+          <span class="topbar__note">Внутренние настройки</span>
+          <a class="text-link" href="/">← На сайт</a>
+        </nav>
+      </header>
+
+      <main class="admin-main">
+        <section class="admin-hero">
+          <div>
+            <p class="eyebrow">
+              <span class="eyebrow__line" aria-hidden="true"></span>
+              Параметры сервиса
+            </p>
+            <h1>Админ-панель</h1>
+            <p class="admin-hero__lead">
+              Здесь отображается каталог услуг, который формирует выпадающий
+              список на клиентском сайте. Наполнение выполняется через Swagger.
+            </p>
+          </div>
+          <div class="admin-actions">
+            <a class="button-ghost" href="/docs" target="_blank" rel="noreferrer">
+              Открыть Swagger
+            </a>
+            <button class="button-ghost button-ghost--accent" id="refresh-button" type="button">
+              Обновить данные
+            </button>
+          </div>
+        </section>
+
+        <div
+          class="alert alert--error admin-alert"
+          id="admin-error"
+          role="alert"
+          aria-live="assertive"
+          hidden
+        ></div>
+
+        <div class="admin-note">
+          <span class="admin-note__mark" aria-hidden="true">i</span>
+          <p>
+            Авторизация появится в следующей версии. Сейчас страница доступна
+            внутри контура и не предназначена для публичного размещения.
+          </p>
+        </div>
+
+        <section class="summary-grid" aria-label="Сводка по настройкам">
+          <article class="summary-card">
+            <span class="summary-card__label">Услуг в каталоге</span>
+            <strong class="summary-card__value" id="services-count">—</strong>
+            <span class="summary-card__hint">Данные из admin_settings</span>
+          </article>
+          <article class="summary-card">
+            <span class="summary-card__label">Последнее обновление</span>
+            <strong class="summary-card__value summary-card__value--small" id="last-updated">
+              —
+            </strong>
+            <span class="summary-card__hint">Время загрузки этой страницы</span>
+          </article>
+          <article class="summary-card">
+            <span class="summary-card__label">Статус API</span>
+            <strong class="summary-card__value summary-card__value--small">
+              <span class="status-pill" id="api-status">Проверяем…</span>
+            </strong>
+            <span class="summary-card__hint">GET /api/admin-settings/</span>
+          </article>
+        </section>
+
+        <section class="admin-section" aria-labelledby="catalog-title">
+          <div class="admin-section__head">
+            <div>
+              <p class="section-kicker">Каталог</p>
+              <h2 id="catalog-title">Услуги и бюджетные диапазоны</h2>
+            </div>
+            <span class="admin-section__meta" id="catalog-meta">Загрузка…</span>
+          </div>
+
+          <div class="services-grid" id="services-list" aria-live="polite">
+            <article class="service-card service-card--loading">
+              <span class="skeleton skeleton--short"></span>
+              <span class="skeleton skeleton--long"></span>
+              <span class="skeleton skeleton--medium"></span>
+            </article>
+          </div>
+        </section>
+
+        <section class="instruction-card" aria-labelledby="instruction-title">
+          <div class="instruction-card__copy">
+            <p class="section-kicker">Порядок действий</p>
+            <h2 id="instruction-title">Как добавить услугу</h2>
+            <ol class="instruction-list">
+              <li>Откройте Swagger по кнопке выше.</li>
+              <li>
+                Найдите <code>POST /admin-settings/</code> и нажмите
+                <code>Try it out</code>.
+              </li>
+              <li>
+                Укажите название услуги и диапазон в <code>budget_min</code> /
+                <code>budget_max</code>. Поле <code>budget_range</code> можно
+                не заполнять — подпись создастся автоматически.
+              </li>
+              <li>Вернитесь на эту страницу и нажмите «Обновить данные».</li>
+            </ol>
+          </div>
+          <pre class="code-sample"><code>{
+  "service_name": "Стратегическая сессия",
+  "budget_min": 150000,
+  "budget_max": 300000
+}</code></pre>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <p>© <span id="current-year">2026</span> Aurelia Advisory</p>
+        <p>Внутренний контур · без публичного доступа</p>
+      </footer>
+    </div>
+  </body>
+</html>
