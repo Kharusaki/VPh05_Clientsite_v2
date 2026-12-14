@@ -1,454 +1,449 @@
 # Aurelia — учебный сервис заявок (Docker)
 
-Мини-сервис для приёма клиентских заявок: клиент выбирает услугу, заполняет
-анкету и отправляет заявку. Данные сохраняются в PostgreSQL. Интерфейс —
-светлый «элитный»: тёплый белый фон, золотые акценты, округлый шрифт Manrope
-и мягкая фоновая анимация.
+Мини-сервис приёма заявок: клиент выбирает услугу, указывает сроки и бюджет,
+отправляет заявку. Администратор входит в закрытую панель по JWT, управляет
+каталогом услуг, смотрит заявки по «температуре» лида и статистику поведения
+(время на странице, клики, возвраты, heatmap курсора).
 
-Проект запускается **только через Docker Compose**. Локальный запуск Python и
-NPM не используется: все четыре контейнера собираются и стартуют одной
-командой, а взаимодействие между ними настроено внутри Docker-сети.
+Сайт открывается **только по HTTPS через Nginx (порт 443)**. Backend и
+PostgreSQL не публикуются на хосте.
+
+Дизайн: Tenor Sans для заголовков, Manrope для интерфейса, нейтральное фото
+светлого офиса как фон с мягкими подложками, глубокие тёплые градиенты и
+золотые акценты.
 
 ## 1. Состав проекта
 
 | Контейнер | Образ | Назначение |
 | --- | --- | --- |
-| `nginx` | `nginx:1.27-alpine` | Единственная публичная точка входа. Проксирует `/api/*` в `backend`, всё остальное — в `frontend`. |
-| `frontend` | multi-stage: `node:22-alpine` → `nginx:1.27-alpine` | Собранный Webpack-ом сайт: главная страница и `/admin`. |
-| `backend` | `python:3.12-slim` | FastAPI + SQLAlchemy: CRUD, валидация, Swagger, работа с PostgreSQL. |
-| `db` | `postgres:16-alpine` | PostgreSQL 16. Наружу не публикуется, доступ только из `backend`. |
+| `nginx` | собственный образ на `nginx:1.27-alpine` + OpenSSL | Единственная публичная точка: HTTPS/443, `/api/*` → backend, статика → frontend. |
+| `frontend` | multi-stage `node:22-alpine` → `nginx:1.27-alpine` | Главная, `/admin`, `/admin/stats`, собранные Webpack-ом. |
+| `backend` | `python:3.12-slim` | FastAPI: JWT, CRUD услуг, заявки, метрики, статистика, PostgreSQL. |
+| `db` | `postgres:16-alpine` | PostgreSQL 16, только внутренняя сеть. |
 
-Схема запроса:
+Схема запросов:
 
 ```text
-Браузер → http://localhost:8080 (контейнер nginx)
-             ├── /              → frontend:80 (статика)
-             ├── /admin         → frontend:80 (admin.html)
-             ├── /api/*         → backend:8000 (префикс /api снимается)
-             └── /docs          → backend:8000 (временно, для наполнения услуг)
+Браузер → https://localhost (Nginx :443)
+            ├── /                 → frontend:80 (index.html)
+            ├── /admin            → frontend:80 (admin.html)
+            ├── /admin/stats      → frontend:80 (stats.html)
+            ├── /api/*            → backend:8000  (префикс /api снимается)
+            ├── /docs, /redoc, /openapi.json → 404 (снаружи закрыты)
+            └── /health           → Nginx отвечает "ok"
 
 backend → db:5432 (только внутри Docker-сети)
 ```
 
-Наружу опубликован **только порт Nginx** (`${HTTP_PORT:-8080}`). У `backend`,
-`frontend` и `db` нет `ports`, только внутренняя сеть `internal`.
+Наружу опубликован **только `${HTTPS_PORT:-443}:443`**. У `backend`,
+`frontend` и `db` нет `ports`, только `expose` внутри сети `internal`.
+Сервисы `pgAdmin` и registry в продакшн-конфигурации отсутствуют.
+
+Самоподписанный сертификат создаётся автоматически при первом запуске
+скриптом `nginx/entrypoint-cert.sh` в именованном volume `nginx_certs`.
+Chromium покажет предупреждение о самоподписанном сертификате — примите его
+для локальной проверки; `curl` используйте с `-k`.
 
 ## 2. Требования
 
-- Docker Desktop (Windows/macOS) или Docker Engine + Compose v2 (Linux).
-- Docker Compose v2 — команда `docker compose` (не `docker-compose`).
+- Docker Desktop / Docker Engine + Compose v2 (`docker compose`).
 - PowerShell 7+ на Windows.
-- Интернет при первой сборке: скачиваются базовые образы и зависимости.
-- Свободный порт `8080` на хосте (или другой, см. `HTTP_PORT`).
-
-Проверка окружения:
-
-```powershell
-docker --version
-docker compose version
-docker info
-```
+- Свободный порт `443` на хосте (или другой — через `HTTPS_PORT`).
+- Интернет при первой сборке (образы, pip, npm).
+- Для генерации секрета: `openssl rand -hex 32` (или PowerShell-аналог ниже).
 
 ## 3. Быстрый старт
 
-> Все команды выполняются **из корня проекта** — там, где лежит
-> `docker-compose.yml`. Если вы находитесь в `backend` или `frontend`,
-> вернитесь в корень: `cd ..`.
+Все команды — **из корня проекта**, где лежит `docker-compose.yml`.
 
 ```powershell
 cd C:\Users\Loyos\Desktop\Вайбкод\VPh05_Clientsite_v2
 
-# 1. (Необязательно) создать .env для смены паролей/порта.
-#    Без .env проект использует значения по умолчанию из docker-compose.yml.
+# 1. Создать .env из шаблона (если ещё нет).
 Copy-Item .env.example .env
 
-# 2. Проверить, что Compose корректно разобрал конфигурацию.
-docker compose config
+# 2. Сгенерировать SECRET_KEY и записать его в .env.
+$secret = -join (1..32 | ForEach-Object { '{0:x2}' -f (Get-Random -Minimum 0 -Maximum 256) })
+(Get-Content .env) -replace '^SECRET_KEY=.*', "SECRET_KEY=$secret" | Set-Content .env
 
-# 3. Собрать образы и запустить контейнеры.
+# 3. Проверить конфигурацию и запустить.
+docker compose config
 docker compose up -d --build
 
-# 4. Дождаться статуса healthy у всех контейнеров.
+# 4. Дождаться healthy.
 docker compose ps
 ```
 
-Ожидаемый результат `docker compose ps`: у `db`, `backend`, `frontend` и
-`nginx` состояние `running (healthy)`.
+Ожидаемый результат: `db`, `backend`, `frontend`, `nginx` — `running (healthy)`.
 
-Адреса после запуска:
+Адреса:
 
 | Что | Адрес |
 | --- | --- |
-| Клиентский сайт | `http://localhost:8080` |
-| Админ-панель (без авторизации) | `http://localhost:8080/admin` |
-| Swagger (временно) | `http://localhost:8080/docs` |
-| OpenAPI | `http://localhost:8080/openapi.json` |
-| Healthcheck Nginx | `http://localhost:8080/health` |
+| Клиентский сайт | `https://localhost` |
+| Админ-панель | `https://localhost/admin` |
+| Статистика пользователей | `https://localhost/admin/stats` |
+| Health Nginx | `https://localhost/health` |
+| Swagger / OpenAPI | снаружи закрыты (`404`) |
 
-Если порт `8080` занят, укажите другой в `.env`:
+Если 443 занят, задайте `HTTPS_PORT=8443` в `.env` и перезапустите
+`docker compose up -d`. Проверка: `https://localhost:8443`.
 
-```dotenv
-HTTP_PORT=8090
-```
+## 4. Переменные окружения
 
-и перезапустите: `docker compose up -d`.
+Файл `.env` в Git не коммитится (см. `.gitignore`). Основные переменные:
 
-## 4. Как контейнеры взаимодействуют
+| Переменная | Назначение | По умолчанию |
+| --- | --- | --- |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | учётные данные PostgreSQL | `applications_db` / `app_user` / `app_password` |
+| `DATABASE_URL` | строка подключения бэкенда; формируется в `docker-compose.yml` как `...@db:5432/...` | внутри Compose |
+| `SECRET_KEY` | ключ подписи JWT | **обязательно заменить** |
+| `TOKEN_TTL_HOURS` | срок жизни JWT, часов | `12` |
+| `HTTPS_PORT` | публичный порт Nginx | `443` |
+| `PIP_INDEX_URL` | зеркало PyPI при сборке backend | `https://pypi.org/simple` |
 
-- Все сервисы подключены к одной bridge-сети `internal`.
-- Внутри сети контейнеры обращаются друг к другу **по имени сервиса**:
-  `db:5432`, `backend:8000`, `frontend:80`. Эти имена не нужно менять —
-  они совпадают с именами сервисов в `docker-compose.yml`.
-- Порядок запуска задан через `depends_on` + `healthcheck`:
-  1. `db` становится `healthy` (проверка `pg_isready`);
-  2. стартует `backend`, который ждёт базу и создаёт таблицы с повторами
-     (15 попыток по 2 секунды — переживает медленный старт PostgreSQL);
-  3. `backend` и `frontend` становятся `healthy`;
-  4. стартует `nginx`.
-- `backend` получает строку подключения из переменной `DATABASE_URL`
-  (`...@db:5432/...`) — никакого `localhost` между контейнерами нет.
-- Браузер обращается только к Nginx. Фронтенд всегда запрашивает `/api/...`,
-  Nginx снимает префикс `/api` и отправляет запрос в `backend`.
-- В OpenAPI задан `servers: /api`, поэтому кнопка **Try it out** в Swagger
-  работает через Nginx, а не напрямую в бэкенд.
-
-Проверить связность вручную:
+Генерация ключа:
 
 ```powershell
-# Nginx видит backend
-docker compose exec nginx wget -qO- http://backend:8000/health
+# Вариант 1 (если установлен OpenSSL):
+openssl rand -hex 32
 
-# Nginx видит frontend
-docker compose exec nginx wget -qO- http://frontend/
-
-# Backend видит базу (запрос проходит через SQLAlchemy)
-docker compose exec backend python -c "from core.database import engine; from sqlalchemy import text; print(engine.connect().execute(text('SELECT 1')).scalar())"
+# Вариант 2 (чистый PowerShell):
+-join (1..32 | ForEach-Object { '{0:x2}' -f (Get-Random -Minimum 0 -Maximum 256) })
 ```
 
-Ожидаемые ответы: `{"status":"ok"}`, HTML главной страницы и `1`.
+## 5. Админ-панель
 
-## 5. Создание типов услуг через Swagger
+### 5.1. Первый администратор
 
-Типы услуг **не создаются кодом** и не заполняются демо-данными: их вручную
-добавляет пользователь — иначе выпадающий список на сайте будет пустым.
+1. Откройте `https://localhost/admin`.
+2. На странице входа будет кнопка **«Зарегистрироваться»** — она видна,
+   пока в таблице `admins` нет ни одной записи.
+3. Укажите логин (латинские буквы/цифры/`.`/`-`/`_`, от 3 символов) и пароль
+   (не короче 8 символов). После регистрации кнопка исчезает.
+4. JWT сохраняется в `localStorage` под ключом `aurelia_admin_token`. Все
+   защищённые запросы отправляются с заголовком
+   `Authorization: Bearer <token>`. Токен живёт `TOKEN_TTL_HOURS` часов.
+5. Кнопка «Выйти» удаляет токен и возвращает форму входа.
 
-| Метод | Адрес через Nginx | Назначение |
-| --- | --- | --- |
-| `GET` | `/api/service-types/` | Список типов услуг |
-| `POST` | `/api/service-types/` | Создать тип услуги |
-| `DELETE` | `/api/service-types/{id}` | Удалить тип услуги |
-| `GET` | `/api/service-requests/` | Список заявок на услуги |
-| `POST` | `/api/service-requests/` | Создать заявку на услугу |
-| `DELETE` | `/api/service-requests/{id}` | Удалить заявку и её метрики |
-| `GET` | `/api/behavior-metrics/` | Список поведенческих метрик |
-| `POST` | `/api/behavior-metrics/` | Сохранить метрики заявки |
-| `DELETE` | `/api/behavior-metrics/{id}` | Удалить запись метрик |
-
-Старые адреса `/api/admin-settings/` и `/api/applications/` продолжают
-работать для обратной совместимости, но скрыты из Swagger.
-
-### Создание
-
-1. Откройте `http://localhost:8080/docs`.
-2. Найдите `POST /service-types/` → **Try it out**.
-3. Отправьте тело:
+Проверка состояния доступна через публичный
+`GET /api/auth/check`:
 
 ```json
-{
-  "service_name": "Стратегическая сессия",
-  "budget_min": 150000,
-  "budget_max": 300000
-}
+{ "has_admin": false, "registration_open": true, "app_name": "Aurelia Advisory" }
 ```
 
-4. Повторите для ещё двух типов услуг с другими диапазонами. Поле
-   `budget_range` необязательно: при отсутствии оно сформируется как
-   `150 000 – 300 000 ₽`.
-5. Выполните `GET /service-types/` → **Execute**: должен вернуться полный
-   список.
-6. Обновите главную страницу — типы услуг появятся в выпадающем списке, а
-   ползунок бюджета подстроится под выбранный.
+API авторизации:
 
-### Удаление
+| Метод | Адрес | Описание |
+| --- | --- | --- |
+| `GET` | `/api/auth/check` | есть ли администратор (для кнопки регистрации) |
+| `POST` | `/api/auth/register` | регистрация **только первого** админа |
+| `POST` | `/api/auth/login` | вход, возвращает JWT |
+| `GET` | `/api/auth/me` | текущий администратор по Bearer-токену |
 
-- В Swagger: `DELETE /service-types/{id}` → укажите `id` → **Execute**.
-- Или на странице `http://localhost:8080/admin`: кнопка «Удалить» на карточке.
-- Если по типу услуги уже есть заявки, API вернёт `409` и не даст удалить
-  запись, чтобы не потерять историю. Сначала удалите заявки
-  (`DELETE /service-requests/{id}`).
-
-## 6. Проверка работы сайта
-
-1. Откройте `http://localhost:8080`.
-2. Убедитесь, что загрузились стили: белый/тёплый фон, золотые кнопки,
-   плавающие круги, форма с ползунком.
-3. Выберите тип услуги — диапазон и подпись бюджета подстроятся.
-4. Заполните минимальный набор полей:
-   - имя и фамилия (`client_name`);
-   - телефон или e-mail (`contact`);
-   - бюджет (ползунок формирует `budget`);
-   - комментарий (`comment`) — необязательно.
-5. Нажмите «Отправить заявку». Должно появиться сообщение:
-   **«Заявка отправлена! Мы свяжемся с вами в ближайшее время.»**
-6. После успешной заявки фронтенд автоматически отправляет поведенческие
-   метрики (`POST /behavior-metrics/`).
-7. Откройте `http://localhost:8080/admin` — страница настроек без авторизации
-   покажет каталог типов услуг и позволит удалить неиспользуемые записи.
-
-## 7. Проверка данных в PostgreSQL
-
-Порт базы наружу не проброшен — смотрите данные через `docker compose exec`:
+Пример входа через Swagger (внутри контура) или `curl -k`:
 
 ```powershell
-# Последние заявки
-docker compose exec db psql -U app_user -d applications_db `
-  -c "SELECT id, client_name, contact, service_id, budget, comment, created_at FROM applications ORDER BY id DESC;"
-
-# Поведенческие метрики (1:1 к заявке)
-docker compose exec db psql -U app_user -d applications_db `
-  -c "SELECT id, application_id, time_on_page, button_clicks, return_count, created_at FROM behavior_metrics ORDER BY id DESC;"
-
-# Типы услуг
-docker compose exec db psql -U app_user -d applications_db `
-  -c "SELECT id, service_name, budget_min, budget_max, budget_range FROM admin_settings ORDER BY id;"
+$body = @{ username = "admin"; password = "strong-pass-123" } | ConvertTo-Json
+$auth = Invoke-RestMethod -SkipCertificateCheck `
+  -Uri https://localhost/api/auth/login -Method Post `
+  -ContentType "application/json" -Body $body
+$auth.access_token
+Invoke-RestMethod -SkipCertificateCheck `
+  -Uri https://localhost/api/auth/me `
+  -Headers @{ Authorization = "Bearer $($auth.access_token)" }
 ```
 
-Если в `.env` вы меняли `POSTGRES_USER` / `POSTGRES_DB`, подставьте свои
-значения в командах.
+> В Windows PowerShell 5.1 параметр `-SkipCertificateCheck` отсутствует.
+> Используйте PowerShell 7+ или `curl.exe -k`.
 
-Проверка API через публичный Nginx:
+### 5.2. CRUD услуг
+
+В админ-панели есть таблица «Каталог и бюджетные диапазоны»:
+
+- «Добавить услугу» → модальное окно с названием и бюджетом `от/до`;
+- «Изменить» → редактирование записи;
+- «Удалить» → удаление с подтверждением.
+
+Операции идут через `/api/service-types/` (POST/PUT/DELETE) с Bearer-токеном.
+Публичный `GET /api/service-types/` доступен без токена — им пользуется форма
+на главной. Старые адреса `/api/admin-settings/` работают, но скрыты из
+OpenAPI.
+
+Проверка в PowerShell:
 
 ```powershell
-Invoke-RestMethod http://localhost:8080/api/service-types/
-Invoke-RestMethod http://localhost:8080/api/service-requests/
-Invoke-RestMethod http://localhost:8080/api/behavior-metrics/
+$token = $auth.access_token
+$headers = @{ Authorization = "Bearer $token" }
 
-# Удаление (204 No Content — тело ответа пустое)
-Invoke-RestMethod http://localhost:8080/api/service-requests/1 -Method Delete
-Invoke-RestMethod http://localhost:8080/api/service-types/1 -Method Delete
+# Список услуг (публичный)
+Invoke-RestMethod -SkipCertificateCheck https://localhost/api/service-types/
+
+# Создание
+$service = @{
+  service_name = "Тестовая услуга"
+  budget_min = 100000
+  budget_max = 250000
+} | ConvertTo-Json
+Invoke-RestMethod -SkipCertificateCheck https://localhost/api/service-types/ `
+  -Method Post -Headers $headers -ContentType "application/json" -Body $service
+
+# Обновление
+$update = @{
+  service_name = "Тестовая услуга (обновлена)"
+  budget_min = 120000
+  budget_max = 280000
+} | ConvertTo-Json
+Invoke-RestMethod -SkipCertificateCheck https://localhost/api/service-types/1 `
+  -Method Put -Headers $headers -ContentType "application/json" -Body $update
+
+# Удаление
+Invoke-RestMethod -SkipCertificateCheck https://localhost/api/service-types/1 `
+  -Method Delete -Headers $headers
 ```
 
-## 8. Пересборка и обновление
+Если по услуге уже есть заявки, удаление вернёт `409` — это защита истории.
+
+Финальные 5 услуг создаёт **пользователь через интерфейс**. В коде нет
+fixtures и демо-данных; тестовые записи, созданные при проверке, удаляются.
+
+### 5.3. Заявки и «температура» лида
+
+Админ-панель показывает заявки, отсортированные по убыванию балла. У каждой
+заявки есть цветной бейдж и кнопка «Просмотр» с полной карточкой: все поля,
+обоснование балла и метрики сессии.
+
+Прозрачная формула (максимум 100 баллов):
+
+| Блок | правил | Баллы |
+| --- | --- | --- |
+| Срочность `urgency` | `high` / `normal` / `low` | 45 / 25 / 10 |
+| Бюджет | ≥500 000 / ≥250 000 / ≥100 000 / ≥50 000 / >0 | 25 / 18 / 10 / 6 / 2 |
+| Активность | время ≥120 с / ≥45 с / >0; клики ≥8 / ≥3 / >0; возвраты ≥2 / ≥1 | до 20 |
+| Полнота данных | телефон/e-mail + комментарий ≥10 символов | до 10 |
+
+Пороги: **горячий** ≥70, **тёплый** ≥38, остальные — холодные.
+
+## 6. Метрики и статистика
+
+### 6.1. Что собирается
+
+Клиентский скрипт `frontend/src/tracker.js`:
+
+- ведёт счётчик активного времени на странице (без учёта скрытой вкладки);
+- считает клики по кнопкам, ссылкам и полям формы, запоминает их названия;
+- сэмплирует координаты курсора (не чаще раза в 300 мс) для heatmap;
+- считает возвраты на страницу;
+- отправляет данные раз в минуту, при уходе со страницы (`pagehide` /
+  `visibilitychange`, через `navigator.sendBeacon`) и сразу после успешной
+  заявки;
+- использует `session_id` в `sessionStorage`, поэтому повторные отправки
+  обновляют одну запись;
+- после отправки заявки связывает метрики с ней через `application_id` (1:1);
+  метрики без заявки тоже сохраняются и участвуют в статистике.
+
+Сбор асинхронный и пассивный: он не блокирует ввод форму.
+
+### 6.2. Где смотреть
+
+Откройте `https://localhost/admin/stats`:
+
+- среднее время на странице за день / неделю / месяц;
+- график среднего времени за последние 14 дней;
+- heatmap курсора на canvas без тяжёлых библиотек;
+- разбивка заявок по температуре (горячие / тёплые / холодные);
+- таблица заявок с временем, кликами, возвратами и баллом.
+
+API статистики (только с JWT): `GET /api/stats/overview`,
+`GET /api/stats/heatmap?days=30`. Метрики: `POST /api/behavior-metrics/`
+(публично), `GET/DELETE /api/behavior-metrics/...` (с JWT).
+
+Проверка записи метрик в БД:
 
 ```powershell
-# Пересобрать всё и перезапустить
+docker compose exec db psql -U app_user -d applications_db `
+  -c "SELECT id, session_id, application_id, time_on_page, button_clicks, return_count, jsonb_array_length(cursor_positions) AS points FROM behavior_metrics ORDER BY id DESC LIMIT 10;"
+```
+
+## 7. Безопасность
+
+- Наружу опубликован **только порт 443** (`HTTPS_PORT`). У контейнеров
+  `backend` (`8000`) и `db` (`5432`) нет `ports` в Compose: с хоста они напрямую
+  недоступны. Авторитетная проверка — список опубликованных портов:
+
+  ```powershell
+  docker compose ps --format json   # у backend/db поле Ports пустое
+  docker port elite-applications-db-1 5432   # ошибка: порт не опубликован
+  Invoke-WebRequest -SkipCertificateCheck https://localhost/health
+  ```
+
+  `Test-NetConnection localhost -Port 8000` должен вернуть `False`.
+  Порт `5432` может быть занят **другим** PostgreSQL, установленным на хосте
+  вне Compose; в этом случае `TcpTestSucceeded: True` относится к нему, а не к
+  контейнеру. Убедитесь, что `docker compose ps` не показывает `5432` у `db`.
+
+- Swagger закрыт: `/docs`, `/redoc`, `/openapi.json` возвращают `404`.
+- `pgAdmin` и registry в `docker-compose.yml` отсутствуют. Для локальной
+  отладки их можно временно добавить в отдельном override-файле
+  (`docker-compose.debug.yml`) и **не коммитить** его.
+- Все API-запросы идут через префикс `/api`, Nginx снимает его и проксирует
+  на `backend:8000`. Статика отдаётся `frontend:80`, CSS/JS доступны без 404.
+- Защищённые эндпоинты требуют `Authorization: Bearer`; при истечении токена
+  фронтенд очищает его и показывает форму входа.
+
+### Временное включение Swagger для отладки
+
+```powershell
+# Раскомментируйте строку include /etc/nginx/snippets/docs.conf; в nginx/nginx.conf
+# и временно переименуйте docs.conf.disabled → docs.conf:
+Copy-Item .\nginx\snippets\docs.conf.disabled .\nginx\snippets\docs.conf
+docker compose up -d --force-recreate nginx
+docker compose exec nginx nginx -t
+docker compose exec nginx nginx -s reload
+
+# Проверка
+curl.exe -k https://localhost/docs
+```
+
+После проверки снова закомментируйте `include` и перезагрузите Nginx.
+
+## 8. Локальный запуск и тестирование (PowerShell)
+
+Рабочий сценарий: один терминал для Docker, второй для сборки фронтенда.
+
+```powershell
+# Терминал 1 — Docker (из корня проекта)
+docker compose up --build -d backend
+docker compose up --build -d frontend nginx
 docker compose up -d --build
-
-# Пересобрать только backend и frontend
-docker compose build backend frontend
-docker compose up -d
-
-# Полная пересборка без кэша (если изменились зависимости)
-docker compose build --no-cache
-docker compose up -d
-
-# Остановить и удалить контейнеры (данные в volume сохраняются)
-docker compose down
-
-# Удалить и данные PostgreSQL (volume)
-docker compose down -v
-```
-
-После изменения Python-кода достаточно `docker compose up -d --build backend`.
-После изменения фронтенда — `docker compose up -d --build frontend nginx`.
-
-### Изменение схемы базы
-
-Alembic-миграций нет: таблицы создаются через `Base.metadata.create_all` при
-старте `backend`. Если вы изменили поля модели, `create_all` **не обновит**
-уже существующую таблицу. Для чистой пересборки:
-
-```powershell
-docker compose down -v
-docker compose up -d --build
-```
-
-Если нужно сохранить каталог типов услуг и пересоздать только заявки:
-
-```powershell
-docker compose exec db psql -U app_user -d applications_db `
-  -c "DROP TABLE IF EXISTS behavior_metrics, applications CASCADE;"
-docker compose restart backend
-```
-
-Заявки и метрики будут удалены, типы услуг останутся.
-
-## 9. Сборка: типовые проблемы
-
-### 9.1. `ReadTimeoutError` / `Max retries exceeded` при `pip install`
-
-Это не ошибка кода, а обрыв сети до `files.pythonhosted.org`. В Dockerfile
-уже включены повторы и увеличенный таймаут (`PIP_RETRIES=10`,
-`PIP_DEFAULT_TIMEOUT=120`), а скачанные колёса кэшируются между сборками.
-
-Что делать:
-
-1. Просто повторите сборку — кэш pip подхватит уже скачанные пакеты:
-
-   ```powershell
-   docker compose build backend
-   ```
-
-2. Если PyPI стабильно недоступен, используйте доверенное зеркало:
-
-   ```powershell
-   $env:PIP_INDEX_URL = "https://mirror.yandex.ru/pypi/simple"
-   docker compose build backend
-   Remove-Item Env:PIP_INDEX_URL
-   ```
-
-   Либо передайте аргумент только для одной сборки:
-
-   ```powershell
-   docker compose build --build-arg PIP_INDEX_URL=https://mirror.yandex.ru/pypi/simple backend
-   ```
-
-3. Проверьте VPN/прокси и DNS Docker Desktop. Иногда помогает перезапуск
-   Docker Desktop и `docker builder prune -f`.
-
-### 9.2. Ошибка `npm` при сборке frontend
-
-Повторите `docker compose build frontend`. Если сеть нестабильна, можно
-указать зеркало npm на время сборки через `frontend/.npmrc` с
-`registry=https://registry.npmjs.org/` (или адрес корпоративного зеркала) и
-пересобрать.
-
-### 9.3. `Copy-Item: не удается найти путь ...\.env.example`
-
-Команда выполнена не из корня проекта. Перейдите в папку с
-`docker-compose.yml` и повторите. `.env` вообще необязателен: без него
-используются значения по умолчанию (`applications_db`, `app_user`,
-`app_password`, порт `8080`).
-
-### 9.4. Порт занят
-
-`Bind for 0.0.0.0:8080 failed: port is already allocated` — измените
-`HTTP_PORT` в `.env` и выполните `docker compose up -d`.
-
-### 9.5. Сайт открывается, но `/api` отвечает 502/504
-
-```powershell
 docker compose ps
-docker compose logs --tail=100 backend
-docker compose logs --tail=100 nginx
+docker compose logs -f backend
+docker compose logs -f nginx
+
+# Терминал 2 — сборка фронтенда (только при изменении src/)
+cd frontend
+npm ci
+npm run build
+cd ..
 ```
 
-Скорее всего `backend` ещё не стал `healthy` или упал на подключении к БД.
-Дождитесь `healthy` либо перезапустите: `docker compose restart backend`.
-
-### 9.6. Список типов услуг пуст
-
-Это ожидаемо до ручного заполнения через Swagger (раздел 5). Создайте типы
-услуг и обновите страницу.
-
-### 9.7. Нужно сбросить окружение полностью
+Полный Smoke-тест:
 
 ```powershell
-docker compose down -v
-docker compose up -d --build
+# 1. HTTPS и API
+curl.exe -k https://localhost/health
+curl.exe -k https://localhost/api/service-types/
+curl.exe -k -o NUL -w "%{http_code}" https://localhost/docs   # 404
+
+# 2. Авторизация
+$login = @{ username = "admin"; password = "strong-pass-123" } | ConvertTo-Json
+$auth = Invoke-RestMethod -SkipCertificateCheck https://localhost/api/auth/login `
+  -Method Post -ContentType "application/json" -Body $login
+$token = $auth.access_token
+$headers = @{ Authorization = "Bearer $token" }
+Invoke-RestMethod -SkipCertificateCheck https://localhost/api/auth/me -Headers $headers
+
+# 3. CRUD услуги
+$newService = @{ service_name = "Проверка"; budget_min = 100000; budget_max = 200000 } | ConvertTo-Json
+$created = Invoke-RestMethod -SkipCertificateCheck https://localhost/api/service-types/ `
+  -Method Post -Headers $headers -ContentType "application/json" -Body $newService
+Invoke-RestMethod -SkipCertificateCheck "https://localhost/api/service-types/$($created.id)" `
+  -Method Put -Headers $headers -ContentType "application/json" `
+  -Body (@{ service_name = "Проверка 2"; budget_min = 110000; budget_max = 220000 } | ConvertTo-Json)
+Invoke-RestMethod -SkipCertificateCheck "https://localhost/api/service-types/$($created.id)" `
+  -Method Delete -Headers $headers
+
+# 4. Метрики (сессия без заявки)
+$metric = @{
+  session_id = "smoke-$([guid]::NewGuid().ToString('N'))"
+  time_on_page = 65
+  button_clicks = 3
+  click_targets = @("submit-button", "service-id")
+  cursor_positions = @(@{ x = 420; y = 310; t = 1000 }, @{ x = 460; y = 330; t = 1400 })
+  return_count = 1
+} | ConvertTo-Json -Depth 5
+Invoke-RestMethod -SkipCertificateCheck https://localhost/api/behavior-metrics/ `
+  -Method Post -ContentType "application/json" -Body $metric
+Invoke-RestMethod -SkipCertificateCheck https://localhost/api/stats/overview -Headers $headers
+
+# 5. Проверка закрытых портов
+Test-NetConnection localhost -Port 8000
+Test-NetConnection localhost -Port 5432
 ```
+
+SQL для проверки таблицы администраторов:
+
+```sql
+SELECT id, username, created_at FROM admins ORDER BY id;
+```
+
+DDL таблицы `admins` (создаётся автоматически при старте backend):
+
+```sql
+CREATE TABLE admins (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(64) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+```
+
+## 9. Данные и миграции
+
+- Таблицы создаются через `Base.metadata.create_all`.
+- Новые колонки второй части добавляются идемпотентными
+  `LIGHT_MIGRATIONS` в `backend/core/database.py` при каждом старте backend
+  (`ADD COLUMN IF NOT EXISTS`, `DROP NOT NULL`, уникальный индекс по
+  `session_id`) — существующие услуги и заявки не удаляются.
+- Alembic не используется. Полная пересборка с очисткой данных:
+  `docker compose down -v && docker compose up -d --build`.
+- Старые адреса `/api/admin-settings/` и `/api/applications/` оставлены для
+  совместимости, но не показаны в OpenAPI.
 
 ## 10. Отладка
 
 ```powershell
-# Состояние и healthcheck-и
 docker compose ps
-
-# Логи в реальном времени
 docker compose logs -f backend
 docker compose logs -f nginx
 docker compose logs -f frontend
-docker compose logs -f db
-
-# Проверка синтаксиса Nginx внутри контейнера
 docker compose exec nginx nginx -t
-
-# Проверка, что Nginx отдаёт health
-docker compose exec nginx wget -qO- http://127.0.0.1/health
-
-# Healthcheck бэкенда изнутри
-docker compose exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health').read().decode())"
-
-# Проверка итоговой конфигурации Compose
 docker compose config
 ```
 
-Полезно знать:
+Типовые ошибки этой части:
 
-- `backend` пишет в лог строки `Service request created: id=...` и
-  `Behavior metric created: ...` — по ним видно, что заявка и метрики
-  действительно сохранены.
-- Swagger использует `servers: /api`, поэтому запросы из **Try it out** идут
-  через Nginx. Если менять префикс, меняйте его в `nginx/nginx.conf`.
-- Внутри контейнеров нет `localhost` для соседних сервисов — только имена
-  `db`, `backend`, `frontend`.
+| Симптом | Что проверить |
+| --- | --- |
+| `api/auth/check` отвечает 404 | Префикс в `nginx/nginx.conf`: должен быть `location /api/ { proxy_pass http://backend_api/; }` — без лишнего `/api`. Запрос идущий на `/api/auth/check`, должен попадать в backend как `/auth/check`. Перезагрузите Nginx. |
+| 401 на всех защищённых запросах | Токен в `localStorage`, заголовок `Authorization: Bearer ...`, не истёк ли `TOKEN_TTL_HOURS`, совпадает ли `SECRET_KEY` в `.env` и окружении backend. Выйдите и войдите заново. |
+| Кнопка «Зарегистрироваться» не исчезает | `GET /api/auth/check` после регистрации должен вернуть `has_admin: true`; обновите страницу. Проверьте `SELECT count(*) FROM admins;`. |
+| `Internal Server Error` при логине | Логи backend. Частая причина — отсутствие `pydantic[email]`/библиотек авторизации: пересоберите `docker compose up --build -d backend`. |
+| `ModuleNotFoundError: jwt` / `passlib` / `bcrypt` | Пересоберите backend после изменения `requirements.txt`. |
+| 404 на CSS/JS | Проверьте, что `npm run build` выполнен и Nginx отдаёт `/assets/`; посмотрите `frontend/nginx.conf`. |
+| 500 при создании услуги | Логи backend + корректность `budget_min <= budget_max`. |
+| Метрики не сохраняются | `POST /api/behavior-metrics/` принимает `session_id` (8–64 символа); проверьте консоль браузера и логи backend. |
+| Heatmap пуст | Побыть на главной 2–3 минуты, подвигать курсором, отправить заявку; затем обновить `/admin/stats`. |
+| `/docs` открывается | В `nginx/nginx.conf` закомментируйте `include .../docs.conf;` и сделайте `nginx -s reload`. |
+| Порт 443 занят | Измените `HTTPS_PORT` в `.env`. |
 
-## 11. Закрытие Swagger после наполнения каталога
-
-Swagger открыт временно — отдельным файлом `nginx/snippets/docs.conf`.
-Чтобы закрыть доступ:
+Проверка префиксов Nginx:
 
 ```powershell
-Rename-Item .\nginx\snippets\docs.conf docs.conf.disabled
-docker compose exec nginx nginx -s reload
+docker compose exec nginx nginx -T | Select-String -Pattern "location /api/|proxy_pass http://backend_api"
 ```
 
-Проверка: `http://localhost:8080/docs` должен вернуть `404`, при этом сайт и
-`/api/...` продолжают работать. Чтобы вернуть Swagger, переименуйте файл
-обратно и снова перезагрузите Nginx.
+## 11. Чек-лист результата
 
-## 12. Структура проекта
+- [x] Таблица `admins` создаётся, первый админ регистрируется, кнопка регистрации затем исчезает.
+- [x] `GET /api/auth/me` возвращает текущего админа; JWT в `localStorage`.
+- [x] Админ-панель: таблица услуг с созданием/изменением/удалением через JWT.
+- [x] Метрики пишутся в `behavior_metrics`; есть `/admin/stats` со средним временем и heatmap.
+- [x] Заявки ранжируются по баллу; кнопка «Просмотр» открывает карточку с метриками.
+- [x] Наружу только Nginx/443; `8000` и `5432` закрыты; `/docs` закрыт; pgAdmin/registry убраны.
+- [x] README обновлён; `.gitignore` исключает `node_modules/`, `dist/`, `__pycache__/`, `.env`, `*.log`, volume-данные.
+- [ ] Финальные 5 услуг и скриншоты — за пользователем.
 
-```text
-.
-├── docker-compose.yml          # db, backend, frontend, nginx
-├── .env.example                # пример переменных окружения
-├── .gitignore
-├── README.md
-├── backend/
-│   ├── Dockerfile
-│   ├── requirements.txt        # зафиксированные версии зависимостей
-│   ├── main.py                 # FastAPI, OpenAPI, обработка ошибок
-│   ├── core/database.py        # engine, сессии, ожидание БД
-│   ├── models/                 # SQLAlchemy-модели + CRUD-классы
-│   ├── routes/                 # роутеры по моделям
-│   └── schemas/                # Pydantic-схемы
-├── frontend/
-│   ├── Dockerfile              # Node build → Nginx со статикой
-│   ├── nginx.conf              # раздача dist, /admin
-│   ├── package.json
-│   ├── package-lock.json
-│   ├── webpack.config.js       # MiniCssExtractPlugin, два HTML
-│   └── src/
-│       ├── index.html          # главная: шапка бизнеса + форма
-│       ├── admin.html          # страница настроек
-│       ├── index.js            # типы услуг, ползунок, POST заявки
-│       ├── admin.js            # каталог типов услуг, удаление
-│       ├── api.js              # клиент /api
-│       └── styles.css          # белая тема, золото, анимация кругов
-└── nginx/
-    ├── nginx.conf              # reverse proxy
-    └── snippets/
-        └── docs.conf           # временный доступ к Swagger
-```
-
-## 13. Известные ограничения
-
-- Бэкенд и БД приватные: их порты не опубликованы, доступ только через
-  Nginx (API) или `docker compose exec` (БД).
-- `/docs`, `/openapi.json` и `/redoc` открыты **временно** для первичного
-  наполнения каталога; после настройки их нужно закрыть (раздел 11).
-- Авторизации нет: `/admin` — внутренняя страница настроек с возможностью
-  удаления, не предназначенная для публикации.
-- Нет Alembic-миграций: таблицы создаются через `Base.metadata.create_all` при
-  старте контейнера `backend`.
-- Нет HTTPS, домена и rate limiting — для production нужен внешний reverse
-  proxy с TLS.
-- Поведенческие метрики приблизительные (время на странице, клики, возвраты,
-  сэмплирование курсора). Они отправляются один раз после успешной заявки;
-  при сетевой ошибке заявка остаётся сохранённой.
-- Типы услуг и скриншоты добавляет пользователь: проект не создаёт демо-услуги,
-  fixtures и не прикладывает изображения.
-- Старые адреса `/api/admin-settings/` и `/api/applications/` оставлены только
-  для совместимости и не отображаются в Swagger; используйте
-  `/api/service-types/` и `/api/service-requests/`.
+Изменения фиксируются отдельными коммитами по этапам; пуш в GitHub выполняется
+только по явной просьбе пользователя.

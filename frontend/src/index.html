@@ -7,25 +7,23 @@
       name="description"
       content="Aurelia — приватная консалтинговая практика. Оставьте заявку на стратегическую сессию."
     />
-    <meta name="theme-color" content="#faf9f6" />
+    <meta name="theme-color" content="#f4f1ea" />
     <title>Aurelia — стратегический консалтинг</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Tenor+Sans&display=swap"
       rel="stylesheet"
     />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FAF9F6'/%3E%3Cpath d='M18 46 32 17l14 29h-8l-6-13-6 13z' fill='%23C9A227'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FAF9F6'/%3E%3Cpath d='M18 46 32 17l14 29h-8l-6-13-6 13z' fill='%23B89552'/%3E%3C/svg%3E"
     />
   </head>
-  <body>
-    <div class="ambient" aria-hidden="true">
-      <span class="orb orb--1"></span>
-      <span class="orb orb--2"></span>
-      <span class="orb orb--3"></span>
-      <span class="orb orb--4"></span>
+  <body class="page-client">
+    <div class="backdrop" aria-hidden="true">
+      <div class="backdrop__image"></div>
+      <div class="backdrop__veil"></div>
     </div>
 
     <div class="site-shell">
@@ -36,7 +34,7 @@
         </a>
         <nav class="topbar__nav" aria-label="Основная навигация">
           <span class="topbar__note">Приватная практика · с 2014</span>
-          <a class="text-link" href="/admin">Настройки</a>
+          <a class="text-link" href="/admin">Кабинет</a>
         </nav>
       </header>
 
@@ -53,7 +51,8 @@
             </h1>
             <p class="hero__lead">
               Помогаем собственникам и руководителям превращать сложные задачи
-              в ясную стратегию, сильную команду и измеримый рост.
+              в ясную стратегию, сильную команду и измеримый рост — спокойно,
+              точно и без лишнего шума.
             </p>
 
             <div class="hero__proof" aria-label="Принципы работы">
@@ -155,7 +154,18 @@
               <div class="form-section">
                 <div class="section-heading">
                   <span class="section-heading__index">03</span>
-                  <span class="section-heading__title">Бюджет и комментарий</span>
+                  <span class="section-heading__title">Сроки и бюджет</span>
+                </div>
+
+                <div class="field field--full">
+                  <label for="urgency">Насколько срочно</label>
+                  <div class="select-wrap">
+                    <select id="urgency" name="urgency" required>
+                      <option value="normal" selected>В течение недели</option>
+                      <option value="high">Срочно, в ближайшие дни</option>
+                      <option value="low">Не спешу, изучаю варианты</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div class="field field--full budget-field">
@@ -219,6 +229,24 @@
               </button>
             </div>
           </div>
+        </section>
+
+        <section class="manifest" aria-label="Подход к работе">
+          <article class="manifest__item">
+            <span class="manifest__index">01</span>
+            <h2>Диагностика</h2>
+            <p>Снимаем симптоматику, находим настоящую причину и точку роста.</p>
+          </article>
+          <article class="manifest__item">
+            <span class="manifest__index">02</span>
+            <h2>Решение</h2>
+            <p>Собираем стратегию, которая выдерживает реальные ограничения.</p>
+          </article>
+          <article class="manifest__item">
+            <span class="manifest__index">03</span>
+            <h2>Сопровождение</h2>
+            <p>Остаёмся рядом, пока результат не станет измеримым.</p>
+          </article>
         </section>
       </main>
 
