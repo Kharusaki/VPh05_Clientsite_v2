@@ -1,5 +1,6 @@
 import "./styles.css";
 import { apiRequest, formatMoney } from "./api.js";
+import { createBehaviorTracker } from "./tracker.js";
 
 const form = document.querySelector("#application-form");
 const serviceSelect = document.querySelector("#service-id");
@@ -17,62 +18,10 @@ const budgetMinLabel = document.querySelector("#budget-min-label");
 const budgetMaxLabel = document.querySelector("#budget-max-label");
 const budgetServiceRange = document.querySelector("#budget-service-range");
 
+const tracker = createBehaviorTracker();
+
 let services = [];
 let isSubmitting = false;
-
-function getVisitCount() {
-  try {
-    const nextVisit = Number(sessionStorage.getItem("aurelia_visits") || "0") + 1;
-    sessionStorage.setItem("aurelia_visits", String(nextVisit));
-    return Math.max(0, nextVisit - 1);
-  } catch {
-    return 0;
-  }
-}
-
-const tracking = {
-  startedAt: performance.now(),
-  buttonClicks: 0,
-  cursorPositions: [],
-  returnCount: getVisitCount(),
-  lastMouseSampleAt: 0,
-};
-
-document.addEventListener(
-  "click",
-  (event) => {
-    if (event.target.closest("button, a, input[type='submit']")) {
-      tracking.buttonClicks += 1;
-    }
-  },
-  { passive: true },
-);
-
-document.addEventListener(
-  "mousemove",
-  (event) => {
-    const now = performance.now();
-    if (now - tracking.lastMouseSampleAt < 600) {
-      return;
-    }
-    tracking.lastMouseSampleAt = now;
-    tracking.cursorPositions.push({
-      x: Math.round(event.clientX),
-      y: Math.round(event.clientY),
-      t: Math.round(now),
-    });
-    if (tracking.cursorPositions.length > 300) {
-      tracking.cursorPositions.shift();
-    }
-  },
-  { passive: true },
-);
-
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") {
-    tracking.returnCount += 1;
-  }
-});
 
 function showError(message) {
   formError.textContent = message;
@@ -89,7 +38,9 @@ function updateBudget() {
   const min = Number(budgetSlider.min);
   const max = Number(budgetSlider.max);
   const progress =
-    max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 100;
+    max > min
+      ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100))
+      : 100;
 
   budgetSlider.style.setProperty("--range-progress", `${progress}%`);
   budgetOutput.textContent = formatMoney(value);
@@ -161,7 +112,7 @@ function renderServices() {
     serviceHint.textContent = `Доступно услуг: ${services.length}. После выбора диапазон бюджета настроится автоматически.`;
   } else {
     serviceHint.textContent =
-      "Список пуст. Администратор может создать типы услуг через Swagger (/docs).";
+      "Список пуст. Администратор может добавить услуги в кабинете.";
   }
 }
 
@@ -209,29 +160,9 @@ function collectPayload() {
     contact: String(values.contact || "").trim(),
     budget: formatMoney(Number(budgetSlider.value)),
     comment: optionalText(values.comment),
+    urgency: String(values.urgency || "normal"),
     service_id: Number(values.service_id),
   };
-}
-
-async function sendBehaviorMetrics(applicationId) {
-  const payload = {
-    application_id: applicationId,
-    time_on_page: Number(
-      Math.max(0, (performance.now() - tracking.startedAt) / 1000).toFixed(2),
-    ),
-    button_clicks: tracking.buttonClicks,
-    cursor_positions: tracking.cursorPositions.slice(-300),
-    return_count: tracking.returnCount,
-  };
-
-  try {
-    await apiRequest("/behavior-metrics/", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  } catch (error) {
-    console.warn("Не удалось сохранить поведенческие метрики:", error);
-  }
 }
 
 function setSubmittingState(active) {
@@ -272,7 +203,7 @@ form.addEventListener("submit", async (event) => {
     successPanel.scrollIntoView({ behavior: "smooth", block: "center" });
 
     if (application?.id) {
-      void sendBehaviorMetrics(application.id);
+      void tracker.attachApplication(application.id);
     }
   } catch (error) {
     showError(error.message);
@@ -292,10 +223,7 @@ newRequestButton.addEventListener("click", () => {
   submitButton.disabled = true;
   serviceHint.textContent =
     "Выберите услугу — от этого зависит диапазон бюджета.";
-  tracking.startedAt = performance.now();
-  tracking.buttonClicks = 0;
-  tracking.cursorPositions = [];
-  tracking.lastMouseSampleAt = 0;
+  tracker.restart();
   form.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 

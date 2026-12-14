@@ -9,6 +9,7 @@ module.exports = (_, argv) => {
     entry: {
       app: "./src/index.js",
       admin: "./src/admin.js",
+      stats: "./src/stats.js",
     },
     output: {
       path: path.resolve(__dirname, "dist"),
@@ -23,6 +24,10 @@ module.exports = (_, argv) => {
         {
           test: /\.css$/i,
           use: [MiniCssExtractPlugin.loader, "css-loader"],
+        },
+        {
+          test: /\.(png|jpe?g|webp|avif|svg)$/i,
+          type: "asset/resource",
         },
       ],
     },
@@ -40,6 +45,12 @@ module.exports = (_, argv) => {
         template: "./src/admin.html",
         filename: "admin.html",
         chunks: ["admin"],
+        inject: "body",
+      }),
+      new HtmlWebpackPlugin({
+        template: "./src/stats.html",
+        filename: "stats.html",
+        chunks: ["stats"],
         inject: "body",
       }),
     ],

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f4f1ea" />
+    <title>Aurelia — статистика пользователей</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Tenor+Sans&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FAF9F6'/%3E%3Cpath d='M18 46 32 17l14 29h-8l-6-13-6 13z' fill='%23B89552'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body class="page-admin page-stats">
+    <div class="site-shell site-shell--wide">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Aurelia">
+          <span class="brand__mark">A</span>
+          <span class="brand__name">Aurelia</span>
+        </a>
+        <nav class="topbar__nav" aria-label="Навигация статистики">
+          <span class="topbar__note">Внутренний контур · JWT</span>
+          <a class="text-link" href="/admin">Админ-панель</a>
+          <a class="text-link" href="/">На сайт</a>
+        </nav>
+      </header>
+
+      <main class="admin-main">
+        <div class="admin-hero">
+          <div>
+            <p class="eyebrow">
+              <span class="eyebrow__line" aria-hidden="true"></span>
+              Analytics · поведение клиентов
+            </p>
+            <h1>Статистика<br /><span class="accent">пользователей</span></h1>
+            <p class="admin-hero__lead">
+              Среднее время на странице, клики, возвраты и тепловая карта
+              курсора. Данные собираются анонимно и обновляются при каждой
+              загрузке страницы.
+            </p>
+          </div>
+          <div class="admin-actions">
+            <button class="button-ghost" id="stats-refresh" type="button">
+              Обновить данные
+            </button>
+            <a class="button-ghost" href="/admin">К заявкам</a>
+          </div>
+        </div>
+
+        <div
+          class="alert alert--error admin-alert"
+          id="stats-error"
+          role="alert"
+          aria-live="assertive"
+          hidden
+        ></div>
+
+        <section class="period-grid" aria-label="Среднее время на странице">
+          <article class="period-card" data-period="day">
+            <span class="period-card__label">За день</span>
+            <strong class="period-card__value" data-value>—</strong>
+            <span class="period-card__meta" data-sessions>—</span>
+            <span class="period-card__hint" data-hint>Среднее время</span>
+          </article>
+          <article class="period-card" data-period="week">
+            <span class="period-card__label">За неделю</span>
+            <strong class="period-card__value" data-value>—</strong>
+            <span class="period-card__meta" data-sessions>—</span>
+            <span class="period-card__hint" data-hint>Среднее время</span>
+          </article>
+          <article class="period-card" data-period="month">
+            <span class="period-card__label">За месяц</span>
+            <strong class="period-card__value" data-value>—</strong>
+            <span class="period-card__meta" data-sessions>—</span>
+            <span class="period-card__hint" data-hint>Среднее время</span>
+          </article>
+          <article class="period-card period-card--accent" data-period="requests">
+            <span class="period-card__label">Заявки</span>
+            <strong class="period-card__value" data-value>—</strong>
+            <span class="period-card__meta" data-hot>—</span>
+            <span class="period-card__hint">Горячих / всего</span>
+          </article>
+        </section>
+
+        <section class="panel admin-section" aria-labelledby="chart-title">
+          <div class="panel__head">
+            <div>
+              <p class="section-kicker">Динамика</p>
+              <h2 id="chart-title">Среднее время по дням</h2>
+            </div>
+            <span class="panel__meta">Последние 14 дней</span>
+          </div>
+          <div class="chart" id="daily-chart" aria-label="График среднего времени"></div>
+          <div class="chart-axis" id="daily-axis"></div>
+        </section>
+
+        <section class="stats-grid">
+          <section class="panel admin-section" aria-labelledby="heatmap-title">
+            <div class="panel__head">
+              <div>
+                <p class="section-kicker">Heatmap</p>
+                <h2 id="heatmap-title">Тепловая карта курсора</h2>
+              </div>
+              <span class="panel__meta" id="heatmap-meta">—</span>
+            </div>
+            <div class="heatmap" id="heatmap-wrap">
+              <canvas id="heatmap-canvas" width="960" height="560"></canvas>
+              <div class="heatmap__empty" id="heatmap-empty" hidden>
+                <span>Нет точек курсора</span>
+                <p>Подвигайте мышью на главной странице — данные появятся здесь.</p>
+              </div>
+            </div>
+            <p class="heatmap-legend">
+              <span class="heatmap-legend__dot"></span>
+              Чем ярче зона, тем чаще курсор задерживался в этом месте страницы.
+            </p>
+          </section>
+
+          <section class="panel admin-section" aria-labelledby="split-title">
+            <div class="panel__head">
+              <div>
+                <p class="section-kicker">Приоритеты</p>
+                <h2 id="split-title">Температура лидов</h2>
+              </div>
+              <span class="panel__meta" id="services-meta">—</span>
+            </div>
+            <div class="split" id="temperature-split"></div>
+
+            <div class="stats-note">
+              <span class="stats-note__mark">i</span>
+              <p>
+                Горячий лид — 70+ баллов, тёплый — 38+, холодный — ниже 38.
+                Балл складывается из срочности, бюджета, поведения на сайте
+                и полноты контакта.
+              </p>
+            </div>
+          </section>
+        </section>
+
+        <section class="panel admin-section" aria-labelledby="metrics-title">
+          <div class="panel__head">
+            <div>
+              <p class="section-kicker">Сессии</p>
+              <h2 id="metrics-title">Заявки и их метрики</h2>
+            </div>
+            <span class="panel__meta" id="requests-meta">—</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" aria-label="Заявки с поведенческими метриками">
+              <thead>
+                <tr>
+                  <th scope="col">Заявка</th>
+                  <th scope="col">Услуга</th>
+                  <th scope="col">Время</th>
+                  <th scope="col">Клики</th>
+                  <th scope="col">Возвраты</th>
+                  <th scope="col">Балл</th>
+                </tr>
+              </thead>
+              <tbody id="metrics-body"></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="metrics-empty" hidden>
+            <span class="empty-state__mark">—</span>
+            <h3>Заявок пока нет</h3>
+            <p>Как только появится первая заявка, здесь будет её поведение.</p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <p>© <span id="current-year">2026</span> Aurelia Advisory</p>
+        <p>Внутренний контур · доступ по JWT</p>
+      </footer>
+    </div>
+  </body>
+</html>
