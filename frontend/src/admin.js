@@ -29,6 +29,8 @@ const avgTime = document.querySelector("#avg-time");
 const addServiceButton = document.querySelector("#add-service-button");
 const emptyAddButton = document.querySelector("#empty-add-button");
 const refreshButton = document.querySelector("#refresh-button");
+const seedTestDataButton = document.querySelector("#seed-test-data");
+const clearTestDataButton = document.querySelector("#clear-test-data");
 const servicesBody = document.querySelector("#services-body");
 const servicesEmpty = document.querySelector("#services-empty");
 const requestsList = document.querySelector("#requests-list");
@@ -72,8 +74,10 @@ let requests = [];
 let currentAdmin = null;
 let isBusy = false;
 
-function showAlert(element, message) {
+function showAlert(element, message, kind = "error") {
   if (!element) return;
+  element.classList.toggle("alert--error", kind === "error");
+  element.classList.toggle("alert--success", kind === "success");
   element.textContent = message;
   element.hidden = false;
 }
@@ -681,11 +685,53 @@ async function loadDashboard() {
   }
 }
 
+/* ---------- Тестовые данные ---------- */
+
+async function seedTestData() {
+  const confirmed = window.confirm(
+    "Создать 10 тестовых заявок (4 горячих, 3 тёплых, 3 холодных)?",
+  );
+  if (!confirmed) return;
+
+  clearAlert(adminError);
+  setButtonBusy(seedTestDataButton, true, "Создаём…", "Прогрузить тестовые данные");
+  try {
+    const result = await apiRequest("/service-requests/test-data", { method: "POST" });
+    await loadDashboard();
+    showAlert(adminError, `Тестовые данные добавлены: ${result.created} заявок.`, "success");
+  } catch (error) {
+    showAlert(adminError, error.message, "error");
+  } finally {
+    setButtonBusy(seedTestDataButton, false, "Создаём…", "Прогрузить тестовые данные");
+  }
+}
+
+async function clearTestData() {
+  const confirmed = window.confirm(
+    "Удалить только тестовые заявки? Обычные заявки не будут затронуты.",
+  );
+  if (!confirmed) return;
+
+  clearAlert(adminError);
+  setButtonBusy(clearTestDataButton, true, "Удаляем…", "Удалить тестовые данные");
+  try {
+    const result = await apiRequest("/service-requests/test-data", { method: "DELETE" });
+    await loadDashboard();
+    showAlert(adminError, `Удалено тестовых заявок: ${result.deleted}.`, "success");
+  } catch (error) {
+    showAlert(adminError, error.message, "error");
+  } finally {
+    setButtonBusy(clearTestDataButton, false, "Удаляем…", "Удалить тестовые данные");
+  }
+}
+
 /* ---------- Инициализация ---------- */
 
 refreshButton.addEventListener("click", () => void loadDashboard());
 addServiceButton.addEventListener("click", () => openServiceDialog());
 emptyAddButton.addEventListener("click", () => openServiceDialog());
+seedTestDataButton.addEventListener("click", () => void seedTestData());
+clearTestDataButton.addEventListener("click", () => void clearTestData());
 
 const yearElement = document.querySelector("#current-year");
 if (yearElement) {

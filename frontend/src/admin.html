@@ -230,15 +230,23 @@
           </section>
 
           <section class="panel admin-section" aria-labelledby="requests-title">
-            <div class="panel__head">
+            <div class="panel__head panel__head--stack">
               <div>
                 <p class="section-kicker">Лиды</p>
                 <h2 id="requests-title">Заявки по приоритету</h2>
               </div>
-              <div class="lead-legend" aria-label="Обозначения температуры">
-                <span class="temperature temperature--hot">Горячая</span>
-                <span class="temperature temperature--warm">Тёплая</span>
-                <span class="temperature temperature--cold">Холодная</span>
+              <div class="panel__actions panel__actions--wrap">
+                <div class="lead-legend" aria-label="Обозначения температуры">
+                  <span class="temperature temperature--hot">Горячая</span>
+                  <span class="temperature temperature--warm">Тёплая</span>
+                  <span class="temperature temperature--cold">Холодная</span>
+                </div>
+                <button class="button-ghost button-ghost--accent" id="seed-test-data" type="button">
+                  Прогрузить тестовые данные
+                </button>
+                <button class="button-ghost button-ghost--danger" id="clear-test-data" type="button">
+                  Удалить тестовые данные
+                </button>
               </div>
             </div>
             <div class="requests-list" id="requests-list" aria-live="polite"></div>

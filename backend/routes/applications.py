@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from core.database import get_db
 from core.lead_score import score_application
 from core.security import get_current_admin
+from core.test_data import clear_test_data, seed_test_data
 from models.admin import Admin
 from models.admin_setting import AdminSettingCRUD
 from models.application import Application, ApplicationCRUD
@@ -112,6 +113,57 @@ def create_service_request(
         application.client_name,
     )
     return ApplicationRead.model_validate(application)
+
+
+@router.post(
+    "/test-data",
+    summary="Создать тестовые заявки (JWT)",
+)
+def seed_test_requests(
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin),
+) -> dict:
+    """Создаёт 10 тестовых заявок (4 горячих, 3 тёплых, 3 холодных)."""
+    try:
+        result = seed_test_data(db)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Unexpected error while seeding test data")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Не удалось создать тестовые данные",
+        ) from exc
+
+    logger.info("Admin %s seeded test data: %s", admin.username, result)
+    return {"status": "ok", **result}
+
+
+@router.delete(
+    "/test-data",
+    summary="Удалить тестовые заявки (JWT)",
+)
+def clear_test_requests(
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin),
+) -> dict:
+    """Удаляет только заявки, помеченные как тестовые."""
+    try:
+        result = clear_test_data(db)
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Unexpected error while clearing test data")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Не удалось удалить тестовые данные",
+        ) from exc
+
+    logger.info("Admin %s cleared test data: %s", admin.username, result)
+    return {"status": "ok", **result}
 
 
 @router.get(
