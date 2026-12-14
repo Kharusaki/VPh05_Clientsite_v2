@@ -79,6 +79,24 @@ class AdminSettingCRUD:
         return setting
 
     @staticmethod
+    def update(
+        db: Session,
+        setting: AdminSetting,
+        payload: AdminSettingCreate,
+    ) -> AdminSetting:
+        values = payload.model_dump()
+        values["budget_range"] = (
+            values["budget_range"]
+            or format_budget_range(payload.budget_min, payload.budget_max)
+        )
+        for field, value in values.items():
+            setattr(setting, field, value)
+        db.add(setting)
+        db.commit()
+        db.refresh(setting)
+        return setting
+
+    @staticmethod
     def delete(db: Session, setting: AdminSetting) -> None:
         db.delete(setting)
         db.commit()

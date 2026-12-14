@@ -4,154 +4,388 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" content="#faf9f6" />
+    <meta name="theme-color" content="#f4f1ea" />
     <title>Aurelia — админ-панель</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Tenor+Sans&display=swap"
       rel="stylesheet"
     />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FAF9F6'/%3E%3Cpath d='M18 46 32 17l14 29h-8l-6-13-6 13z' fill='%23C9A227'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FAF9F6'/%3E%3Cpath d='M18 46 32 17l14 29h-8l-6-13-6 13z' fill='%23B89552'/%3E%3C/svg%3E"
     />
   </head>
-  <body>
-    <div class="ambient" aria-hidden="true">
-      <span class="orb orb--1"></span>
-      <span class="orb orb--2"></span>
-      <span class="orb orb--3"></span>
-      <span class="orb orb--4"></span>
-    </div>
-
-    <div class="site-shell">
+  <body class="page-admin">
+    <div class="site-shell site-shell--wide">
       <header class="topbar">
         <a class="brand" href="/" aria-label="Aurelia">
           <span class="brand__mark">A</span>
           <span class="brand__name">Aurelia</span>
         </a>
         <nav class="topbar__nav" aria-label="Навигация админ-панели">
-          <span class="topbar__note">Внутренние настройки</span>
-          <a class="text-link" href="/">← На сайт</a>
+          <span class="topbar__note">Внутренний контур · JWT</span>
+          <a class="text-link" href="/">На сайт</a>
         </nav>
       </header>
 
       <main class="admin-main">
-        <section class="admin-hero">
-          <div>
+        <section class="auth-layout" id="auth-view" hidden>
+          <div class="auth-copy">
             <p class="eyebrow">
               <span class="eyebrow__line" aria-hidden="true"></span>
-              Параметры сервиса
+              Aurelia · Control room
             </p>
-            <h1>Админ-панель</h1>
-            <p class="admin-hero__lead">
-              Здесь отображается каталог типов услуг, который формирует
-              выпадающий список на клиентском сайте. Создание и удаление
-              выполняются через Swagger или кнопку на карточке.
+            <h1>
+              Панель управления<br />
+              <span class="accent">практикой</span>
+            </h1>
+            <p class="auth-lead">
+              Каталог услуг, заявки и поведение клиентов — в одном закрытом
+              контуре. Доступ выдаётся только по JWT после входа.
             </p>
+            <ul class="auth-points">
+              <li>
+                <span>01</span>
+                <p>Первый администратор регистрируется один раз.</p>
+              </li>
+              <li>
+                <span>02</span>
+                <p>Токен действует 12 часов и хранится в браузере.</p>
+              </li>
+              <li>
+                <span>03</span>
+                <p>API и база данных недоступны извне — только через Nginx.</p>
+              </li>
+            </ul>
           </div>
-          <div class="admin-actions">
-            <a class="button-ghost" href="/docs" target="_blank" rel="noreferrer">
-              Открыть Swagger
-            </a>
-            <button class="button-ghost button-ghost--accent" id="refresh-button" type="button">
-              Обновить данные
-            </button>
-          </div>
-        </section>
 
-        <div
-          class="alert alert--error admin-alert"
-          id="admin-error"
-          role="alert"
-          aria-live="assertive"
-          hidden
-        ></div>
-
-        <div class="admin-note">
-          <span class="admin-note__mark" aria-hidden="true">i</span>
-          <p>
-            Авторизация появится в следующей версии. Сейчас страница доступна
-            внутри контура и не предназначена для публичного размещения.
-          </p>
-        </div>
-
-        <section class="summary-grid" aria-label="Сводка по настройкам">
-          <article class="summary-card">
-            <span class="summary-card__label">Услуг в каталоге</span>
-            <strong class="summary-card__value" id="services-count">—</strong>
-            <span class="summary-card__hint">Данные из admin_settings</span>
-          </article>
-          <article class="summary-card">
-            <span class="summary-card__label">Последнее обновление</span>
-            <strong class="summary-card__value summary-card__value--small" id="last-updated">
-              —
-            </strong>
-            <span class="summary-card__hint">Время загрузки этой страницы</span>
-          </article>
-          <article class="summary-card">
-            <span class="summary-card__label">Статус API</span>
-            <strong class="summary-card__value summary-card__value--small">
-              <span class="status-pill" id="api-status">Проверяем…</span>
-            </strong>
-            <span class="summary-card__hint">GET /api/service-types/</span>
-          </article>
-        </section>
-
-        <section class="admin-section" aria-labelledby="catalog-title">
-          <div class="admin-section__head">
-            <div>
-              <p class="section-kicker">Каталог</p>
-              <h2 id="catalog-title">Типы услуг и бюджетные диапазоны</h2>
+          <div class="auth-card panel">
+            <div class="auth-card__head">
+              <span class="card-kicker">Защищённый вход</span>
+              <h2>Админ-панель</h2>
+              <p id="auth-status-text">Проверяем состояние системы…</p>
             </div>
-            <span class="admin-section__meta" id="catalog-meta">Загрузка…</span>
-          </div>
 
-          <div class="services-grid" id="services-list" aria-live="polite">
-            <article class="service-card service-card--loading">
-              <span class="skeleton skeleton--short"></span>
-              <span class="skeleton skeleton--long"></span>
-              <span class="skeleton skeleton--medium"></span>
-            </article>
+            <div
+              class="alert alert--error"
+              id="auth-alert"
+              role="alert"
+              aria-live="assertive"
+              hidden
+            ></div>
+
+            <form class="auth-form" id="login-form" method="post">
+              <div class="field">
+                <label for="login-username">Логин</label>
+                <input
+                  id="login-username"
+                  name="username"
+                  type="text"
+                  autocomplete="username"
+                  minlength="3"
+                  maxlength="64"
+                  placeholder="admin"
+                  required
+                />
+              </div>
+              <div class="field">
+                <label for="login-password">Пароль</label>
+                <input
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  minlength="1"
+                  maxlength="128"
+                  placeholder="••••••••"
+                  required
+                />
+              </div>
+              <button class="submit-button" id="login-button" type="submit">
+                <span class="submit-button__label">Войти</span>
+                <span class="submit-button__arrow" aria-hidden="true">→</span>
+              </button>
+            </form>
+
+            <div class="auth-register" id="register-block" hidden>
+              <div class="auth-divider"><span>Первый запуск</span></div>
+              <p>
+                В системе ещё нет администратора. Создайте учётную запись —
+                после этого регистрация закроется автоматически.
+              </p>
+              <button
+                class="button-ghost button-ghost--accent"
+                id="register-open"
+                type="button"
+              >
+                Зарегистрироваться
+              </button>
+            </div>
+
+            <p class="auth-note">
+              JWT хранится в localStorage. Не входите в панель на чужом
+              устройстве.
+            </p>
           </div>
         </section>
 
-        <section class="instruction-card" aria-labelledby="instruction-title">
-          <div class="instruction-card__copy">
-            <p class="section-kicker">Порядок действий</p>
-            <h2 id="instruction-title">Как добавить тип услуги</h2>
-            <ol class="instruction-list">
-              <li>Откройте Swagger по кнопке выше.</li>
-              <li>
-                Найдите <code>POST /service-types/</code> и нажмите
-                <code>Try it out</code>.
-              </li>
-              <li>
-                Укажите название услуги и диапазон в <code>budget_min</code> /
-                <code>budget_max</code>. Поле <code>budget_range</code> можно
-                не заполнять — подпись создастся автоматически.
-              </li>
-              <li>Вернитесь на эту страницу и нажмите «Обновить данные».</li>
-              <li>
-                Удалить запись можно кнопкой на карточке или запросом
-                <code>DELETE /service-types/{id}</code>. Если по услуге уже есть
-                заявки, удаление вернёт <code>409</code>.
-              </li>
-            </ol>
+        <section class="dashboard" id="dashboard-view" hidden>
+          <div class="admin-hero">
+            <div>
+              <p class="eyebrow">
+                <span class="eyebrow__line" aria-hidden="true"></span>
+                Оперативное управление
+              </p>
+              <h1>Админ-панель</h1>
+              <p class="admin-hero__lead">
+                Управляйте каталогом услуг и смотрите заявки, отсортированные
+                по температуре лида. Все действия выполняются по JWT.
+              </p>
+            </div>
+            <div class="admin-actions">
+              <span class="admin-badge" id="admin-name">—</span>
+              <a class="button-ghost" href="/admin/stats">Статистика</a>
+              <button class="button-ghost" id="logout-button" type="button">
+                Выйти
+              </button>
+            </div>
           </div>
-          <pre class="code-sample"><code>{
-  "service_name": "Стратегическая сессия",
-  "budget_min": 150000,
-  "budget_max": 300000
-}</code></pre>
+
+          <div
+            class="alert alert--error admin-alert"
+            id="admin-error"
+            role="alert"
+            aria-live="assertive"
+            hidden
+          ></div>
+
+          <section class="summary-grid" aria-label="Сводка">
+            <article class="summary-card">
+              <span class="summary-card__label">Типов услуг</span>
+              <strong class="summary-card__value" id="services-count">—</strong>
+              <span class="summary-card__hint">Каталог admin_settings</span>
+            </article>
+            <article class="summary-card">
+              <span class="summary-card__label">Заявок всего</span>
+              <strong class="summary-card__value" id="requests-count">—</strong>
+              <span class="summary-card__hint">Все обращения</span>
+            </article>
+            <article class="summary-card summary-card--hot">
+              <span class="summary-card__label">Горячих лидов</span>
+              <strong class="summary-card__value" id="hot-count">—</strong>
+              <span class="summary-card__hint">Балл 70 и выше</span>
+            </article>
+            <article class="summary-card">
+              <span class="summary-card__label">Среднее время</span>
+              <strong class="summary-card__value summary-card__value--small" id="avg-time">—</strong>
+              <span class="summary-card__hint">На сайте за сегодня</span>
+            </article>
+          </section>
+
+          <section class="panel admin-section" aria-labelledby="catalog-title">
+            <div class="panel__head">
+              <div>
+                <p class="section-kicker">К услугам</p>
+                <h2 id="catalog-title">Каталог и бюджетные диапазоны</h2>
+              </div>
+              <div class="panel__actions">
+                <button
+                  class="button-ghost button-ghost--accent"
+                  id="add-service-button"
+                  type="button"
+                >
+                  Добавить услугу
+                </button>
+                <button class="button-ghost" id="refresh-button" type="button">
+                  Обновить
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table" aria-label="Типы услуг">
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Услуга</th>
+                    <th scope="col">Диапазон</th>
+                    <th scope="col">Мин / макс</th>
+                    <th scope="col">Добавлена</th>
+                    <th scope="col"><span class="visually-hidden">Действия</span></th>
+                  </tr>
+                </thead>
+                <tbody id="services-body"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="services-empty" hidden>
+              <span class="empty-state__mark">0</span>
+              <h3>Каталог пока пуст</h3>
+              <p>Добавьте первый тип услуги — он сразу появится на главной.</p>
+              <button class="button-ghost button-ghost--accent" type="button" id="empty-add-button">
+                Создать услугу
+              </button>
+            </div>
+          </section>
+
+          <section class="panel admin-section" aria-labelledby="requests-title">
+            <div class="panel__head">
+              <div>
+                <p class="section-kicker">Лиды</p>
+                <h2 id="requests-title">Заявки по приоритету</h2>
+              </div>
+              <div class="lead-legend" aria-label="Обозначения температуры">
+                <span class="temperature temperature--hot">Горячая</span>
+                <span class="temperature temperature--warm">Тёплая</span>
+                <span class="temperature temperature--cold">Холодная</span>
+              </div>
+            </div>
+            <div class="requests-list" id="requests-list" aria-live="polite"></div>
+            <div class="empty-state" id="requests-empty" hidden>
+              <span class="empty-state__mark">—</span>
+              <h3>Заявок пока нет</h3>
+              <p>Новые обращения появятся здесь автоматически.</p>
+            </div>
+          </section>
         </section>
       </main>
 
       <footer class="site-footer">
         <p>© <span id="current-year">2026</span> Aurelia Advisory</p>
-        <p>Внутренний контур · без публичного доступа</p>
+        <p>Внутренний контур · доступ по JWT</p>
       </footer>
     </div>
+
+    <dialog class="dialog" id="register-dialog" aria-labelledby="register-title">
+      <div class="dialog__head">
+        <div>
+          <span class="card-kicker">Один раз</span>
+          <h2 id="register-title">Регистрация администратора</h2>
+        </div>
+        <button class="dialog__close" type="button" data-close aria-label="Закрыть">×</button>
+      </div>
+      <div class="alert alert--error" id="register-error" role="alert" hidden></div>
+      <form class="dialog__form" id="register-form" method="post">
+        <div class="field">
+          <label for="register-username">Логин</label>
+          <input
+            id="register-username"
+            name="username"
+            type="text"
+            autocomplete="username"
+            minlength="3"
+            maxlength="64"
+            pattern="[A-Za-z0-9_.-]+"
+            placeholder="admin"
+            required
+          />
+          <p class="field-note">Латинские буквы, цифры, точка, дефис, подчёркивание.</p>
+        </div>
+        <div class="field">
+          <label for="register-password">Пароль</label>
+          <input
+            id="register-password"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="72"
+            placeholder="Не менее 8 символов"
+            required
+          />
+        </div>
+        <div class="field">
+          <label for="register-password-confirm">Повторите пароль</label>
+          <input
+            id="register-password-confirm"
+            name="password_confirm"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            maxlength="72"
+            required
+          />
+        </div>
+        <div class="dialog__footer">
+          <button class="button-ghost" type="button" data-close>Отмена</button>
+          <button class="button-primary" id="register-submit" type="submit">
+            Создать администратора
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="service-dialog" aria-labelledby="service-dialog-title">
+      <div class="dialog__head">
+        <div>
+          <span class="card-kicker" id="service-dialog-kicker">Каталог</span>
+          <h2 id="service-dialog-title">Новый тип услуги</h2>
+        </div>
+        <button class="dialog__close" type="button" data-close aria-label="Закрыть">×</button>
+      </div>
+      <div class="alert alert--error" id="service-error" role="alert" hidden></div>
+      <form class="dialog__form" id="service-form" method="post">
+        <input id="service-id" name="id" type="hidden" value="" />
+        <div class="field">
+          <label for="service-name">Название услуги</label>
+          <input
+            id="service-name"
+            name="service_name"
+            type="text"
+            minlength="2"
+            maxlength="255"
+            placeholder="Стратегическая сессия"
+            required
+          />
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="service-budget-min">Бюджет от, ₽</label>
+            <input
+              id="service-budget-min"
+              name="budget_min"
+              type="number"
+              min="0"
+              max="1000000000"
+              step="1000"
+              placeholder="150000"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="service-budget-max">Бюджет до, ₽</label>
+            <input
+              id="service-budget-max"
+              name="budget_max"
+              type="number"
+              min="0"
+              max="1000000000"
+              step="1000"
+              placeholder="300000"
+              required
+            />
+          </div>
+        </div>
+        <div class="dialog__footer">
+          <button class="button-ghost" type="button" data-close>Отмена</button>
+          <button class="button-primary" id="service-submit" type="submit">
+            Сохранить услугу
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog dialog--wide" id="request-dialog" aria-labelledby="request-dialog-title">
+      <div class="dialog__head">
+        <div>
+          <span class="card-kicker">Карточка лида</span>
+          <h2 id="request-dialog-title">Заявка</h2>
+        </div>
+        <button class="dialog__close" type="button" data-close aria-label="Закрыть">×</button>
+      </div>
+      <div class="request-detail" id="request-detail"></div>
+      <div class="dialog__footer" id="request-dialog-footer"></div>
+    </dialog>
   </body>
 </html>
