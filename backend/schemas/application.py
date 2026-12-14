@@ -1,8 +1,14 @@
 """Схемы для заявок на услуги."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from schemas.behavior_metric import BehaviorMetricRead
+
+Urgency = Literal["high", "normal", "low"]
+LeadTemperature = Literal["hot", "warm", "cold"]
 
 
 class ApplicationBase(BaseModel):
@@ -14,7 +20,10 @@ class ApplicationBase(BaseModel):
     contact: str = Field(min_length=2, max_length=255)
     budget: str = Field(min_length=1, max_length=100)
     comment: str | None = Field(default=None, max_length=2000)
-
+    urgency: Urgency = Field(
+        default="normal",
+        description="Срочность: high, normal или low. Влияет на температуру лида.",
+    )
     service_id: int = Field(ge=1)
 
 
@@ -29,3 +38,13 @@ class ApplicationRead(ApplicationBase):
 
     id: int
     created_at: datetime
+
+
+class ApplicationAdminRead(ApplicationRead):
+    """Заявка с рассчитанной температурой лида и метриками."""
+
+    service_name: str
+    lead_score: int
+    lead_temperature: LeadTemperature
+    lead_reasons: list[str]
+    behavior_metric: BehaviorMetricRead | None = None

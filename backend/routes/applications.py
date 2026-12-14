@@ -1,4 +1,4 @@
-"""Роутер заявок на услуги: список, создание и удаление."""
+"""Роутер заявок на услуги: публичное создание и защищённый просмотр."""
 
 import logging
 
@@ -7,29 +7,60 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.database import get_db
+from core.lead_score import score_application
+from core.security import get_current_admin
+from models.admin import Admin
 from models.admin_setting import AdminSettingCRUD
-from models.application import ApplicationCRUD
-from schemas.application import ApplicationCreate, ApplicationRead
+from models.application import Application, ApplicationCRUD
+from schemas.application import (
+    ApplicationAdminRead,
+    ApplicationCreate,
+    ApplicationRead,
+)
+from schemas.behavior_metric import BehaviorMetricRead
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/service-requests", tags=["Заявки на услуги"])
 
 
+def _to_admin_read(application: Application) -> ApplicationAdminRead:
+    """Дополняет заявку названием услуги, баллом и метриками."""
+    lead = score_application(application)
+    metric = application.behavior_metric
+    base = ApplicationRead.model_validate(application)
+    return ApplicationAdminRead(
+        **base.model_dump(),
+        service_name=application.service.service_name,
+        lead_score=lead.score,
+        lead_temperature=lead.temperature,
+        lead_reasons=lead.reasons,
+        behavior_metric=(
+            BehaviorMetricRead.model_validate(metric) if metric is not None else None
+        ),
+    )
+
+
 @router.get(
     "",
-    response_model=list[ApplicationRead],
+    response_model=list[ApplicationAdminRead],
     include_in_schema=False,
 )
 @router.get(
     "/",
-    response_model=list[ApplicationRead],
-    summary="Список заявок на услуги",
+    response_model=list[ApplicationAdminRead],
+    summary="Список заявок с температурой лида (JWT)",
 )
-def list_service_requests(db: Session = Depends(get_db)) -> list[ApplicationRead]:
-    """Возвращает заявки на услуги, новые — первыми."""
+def list_service_requests(
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin),
+) -> list[ApplicationAdminRead]:
+    """Возвращает заявки, отсортированные по убыванию приоритета."""
     applications = ApplicationCRUD.get_all(db)
-    return [ApplicationRead.model_validate(item) for item in applications]
+    enriched = [_to_admin_read(item) for item in applications]
+    enriched.sort(key=lambda item: (item.lead_score, item.created_at), reverse=True)
+    logger.info("Admin %s listed %s service requests", admin.username, len(enriched))
+    return enriched
 
 
 @router.post(
@@ -46,7 +77,7 @@ def create_service_request(
     payload: ApplicationCreate,
     db: Session = Depends(get_db),
 ) -> ApplicationRead:
-    """Сохраняет заявку клиента и возвращает её с присвоенным id."""
+    """Публично сохраняет заявку клиента и возвращает её с присвоенным id."""
     service = AdminSettingCRUD.get(db, payload.service_id)
     if service is None:
         raise HTTPException(
@@ -83,14 +114,36 @@ def create_service_request(
     return ApplicationRead.model_validate(application)
 
 
+@router.get(
+    "/{request_id}",
+    response_model=ApplicationAdminRead,
+    summary="Заявка с метриками (JWT)",
+)
+def get_service_request(
+    request_id: int,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin),
+) -> ApplicationAdminRead:
+    """Возвращает детальную карточку одной заявки."""
+    application = ApplicationCRUD.get(db, request_id)
+    if application is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Заявка не найдена",
+        )
+    logger.info("Admin %s viewed request id=%s", admin.username, request_id)
+    return _to_admin_read(application)
+
+
 @router.delete(
     "/{request_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Удалить заявку на услугу",
+    summary="Удалить заявку на услугу (JWT)",
 )
 def delete_service_request(
     request_id: int,
     db: Session = Depends(get_db),
+    admin: Admin = Depends(get_current_admin),
 ) -> Response:
     """Удаляет заявку вместе со связанными поведенческими метриками (1:1)."""
     application = ApplicationCRUD.get(db, request_id)
@@ -110,7 +163,11 @@ def delete_service_request(
             detail="Не удалось удалить заявку",
         ) from exc
 
-    logger.info("Service request deleted: id=%s", request_id)
+    logger.info(
+        "Service request deleted: id=%s admin=%s",
+        request_id,
+        admin.username,
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -122,7 +179,7 @@ def build_legacy_router() -> APIRouter:
             path,
             list_service_requests,
             methods=["GET"],
-            response_model=list[ApplicationRead],
+            response_model=list[ApplicationAdminRead],
             include_in_schema=False,
         )
         legacy.add_api_route(
@@ -132,6 +189,13 @@ def build_legacy_router() -> APIRouter:
             response_model=ApplicationRead,
             include_in_schema=False,
         )
+    legacy.add_api_route(
+        "/{request_id}",
+        get_service_request,
+        methods=["GET"],
+        response_model=ApplicationAdminRead,
+        include_in_schema=False,
+    )
     legacy.add_api_route(
         "/{request_id}",
         delete_service_request,

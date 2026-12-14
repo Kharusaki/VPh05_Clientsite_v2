@@ -8,6 +8,8 @@ CREATE TABLE applications (
     contact VARCHAR(255) NOT NULL,
     budget VARCHAR(100) NOT NULL,
     comment TEXT,
+    urgency VARCHAR(20) NOT NULL DEFAULT 'normal'
+        CHECK (urgency IN ('high', 'normal', 'low')),
     service_id INTEGER NOT NULL REFERENCES admin_settings(id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -16,7 +18,7 @@ CREATE TABLE applications (
 from datetime import datetime
 from typing import Sequence
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func, select
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from core.database import Base
@@ -27,12 +29,24 @@ class Application(Base):
     """Заявка клиента на выбранный тип услуги."""
 
     __tablename__ = "applications"
+    __table_args__ = (
+        CheckConstraint(
+            "urgency IN ('high', 'normal', 'low')",
+            name="ck_applications_urgency",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     client_name: Mapped[str] = mapped_column(String(150), nullable=False)
     contact: Mapped[str] = mapped_column(String(255), nullable=False)
     budget: Mapped[str] = mapped_column(String(100), nullable=False)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    urgency: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="normal",
+        server_default="normal",
+    )
 
     service_id: Mapped[int] = mapped_column(
         ForeignKey("admin_settings.id", ondelete="RESTRICT"),
