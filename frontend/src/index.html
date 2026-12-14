@@ -171,9 +171,18 @@
                 <div class="field field--full budget-field">
                   <div class="budget-field__head">
                     <label for="budget-slider">Бюджет</label>
-                    <output class="budget-value" id="budget-output" for="budget-slider">
-                      Выберите услугу
-                    </output>
+                    <input
+                      class="budget-value"
+                      id="budget-amount"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      maxlength="20"
+                      placeholder="Выберите услугу"
+                      aria-label="Бюджет в рублях, можно ввести вручную"
+                      aria-describedby="budget-caption"
+                      disabled
+                    />
                   </div>
                   <input
                     id="budget-slider"

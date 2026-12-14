@@ -552,14 +552,37 @@ h3 {
 }
 
 .budget-value {
+  width: 142px;
   padding: 6px 12px;
   border: 1px solid rgba(176, 138, 74, 0.24);
   border-radius: 999px;
   background: var(--gold-wash);
   color: var(--gold-deep);
+  font: inherit;
   font-size: 12px;
   font-weight: 700;
+  text-align: right;
   white-space: nowrap;
+  cursor: text;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.budget-value:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(176, 138, 74, 0.16);
+}
+
+.budget-value::placeholder {
+  color: var(--gold-deep);
+  opacity: 0.7;
+}
+
+.budget-value:disabled {
+  cursor: default;
+  opacity: 0.75;
 }
 
 .budget-slider {

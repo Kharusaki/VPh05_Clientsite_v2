@@ -12,7 +12,7 @@ const successPanel = document.querySelector("#success-panel");
 const successMessage = document.querySelector("#success-message");
 const newRequestButton = document.querySelector("#new-request-button");
 const budgetSlider = document.querySelector("#budget-slider");
-const budgetOutput = document.querySelector("#budget-output");
+const budgetAmount = document.querySelector("#budget-amount");
 const budgetInput = document.querySelector("#budget");
 const budgetMinLabel = document.querySelector("#budget-min-label");
 const budgetMaxLabel = document.querySelector("#budget-max-label");
@@ -33,23 +33,40 @@ function clearError() {
   formError.hidden = true;
 }
 
-function updateBudget() {
-  const value = Number(budgetSlider.value);
-  const min = Number(budgetSlider.min);
-  const max = Number(budgetSlider.max);
+function clampBudget(value) {
+  const min = Number(budgetSlider.min) || 0;
+  const max = Number(budgetSlider.max) || min;
+  if (!Number.isFinite(value)) return min;
+  return Math.round(Math.min(max, Math.max(min, value)));
+}
+
+function setBudget(value, formatAmount = true) {
+  const amount = clampBudget(value);
+  const min = Number(budgetSlider.min) || 0;
+  const max = Number(budgetSlider.max) || min;
   const progress =
     max > min
-      ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100))
+      ? Math.min(100, Math.max(0, ((amount - min) / (max - min)) * 100))
       : 100;
 
   budgetSlider.style.setProperty("--range-progress", `${progress}%`);
-  budgetOutput.textContent = formatMoney(value);
-  budgetInput.value = formatMoney(value);
+  budgetSlider.value = String(amount);
+  budgetInput.value = formatMoney(amount);
+  if (formatAmount) {
+    budgetAmount.value = formatMoney(amount);
+  }
+  return amount;
+}
+
+function parseBudgetAmount(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits ? Number(digits) : NaN;
 }
 
 function configureBudget(service) {
   if (!service) {
     budgetSlider.disabled = true;
+    budgetAmount.disabled = true;
     budgetSlider.min = "0";
     budgetSlider.max = "1000000";
     budgetSlider.step = "10000";
@@ -57,7 +74,7 @@ function configureBudget(service) {
     budgetMinLabel.textContent = formatMoney(0);
     budgetMaxLabel.textContent = formatMoney(1000000);
     budgetServiceRange.textContent = "Диапазон выбранной услуги";
-    budgetOutput.textContent = "Выберите услугу";
+    budgetAmount.value = "";
     budgetInput.value = "";
     budgetSlider.style.setProperty("--range-progress", "50%");
     return;
@@ -69,17 +86,17 @@ function configureBudget(service) {
   const selected = min + span / 2;
 
   budgetSlider.disabled = span <= 0;
+  budgetAmount.disabled = false;
   budgetSlider.min = String(min);
   budgetSlider.max = String(max);
   budgetSlider.step = span > 0 ? String(Math.max(1, Math.floor(span / 100))) : "1";
-  budgetSlider.value = String(Math.round(selected));
 
   budgetMinLabel.textContent = formatMoney(min);
   budgetMaxLabel.textContent = formatMoney(max);
   budgetServiceRange.textContent = service.budget_range
     ? `Диапазон услуги: ${service.budget_range}`
     : "Диапазон выбранной услуги";
-  updateBudget();
+  setBudget(Math.round(selected));
 }
 
 function selectedService() {
@@ -146,7 +163,30 @@ serviceSelect.addEventListener("change", () => {
   }
 });
 
-budgetSlider.addEventListener("input", updateBudget);
+budgetSlider.addEventListener("input", () => {
+  setBudget(Number(budgetSlider.value));
+});
+
+budgetAmount.addEventListener("focus", () => budgetAmount.select());
+
+budgetAmount.addEventListener("input", () => {
+  const typed = parseBudgetAmount(budgetAmount.value);
+  if (Number.isFinite(typed)) {
+    setBudget(typed, false);
+  }
+});
+
+budgetAmount.addEventListener("blur", () => {
+  const typed = parseBudgetAmount(budgetAmount.value);
+  setBudget(Number.isFinite(typed) ? typed : Number(budgetSlider.value));
+});
+
+budgetAmount.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    budgetAmount.blur();
+  }
+});
 
 function collectPayload() {
   const values = Object.fromEntries(new FormData(form).entries());
@@ -158,7 +198,7 @@ function collectPayload() {
   return {
     client_name: String(values.client_name || "").trim(),
     contact: String(values.contact || "").trim(),
-    budget: formatMoney(Number(budgetSlider.value)),
+    budget: budgetInput.value || formatMoney(Number(budgetSlider.value)),
     comment: optionalText(values.comment),
     urgency: String(values.urgency || "normal"),
     service_id: Number(values.service_id),
