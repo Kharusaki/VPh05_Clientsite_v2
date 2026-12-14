@@ -226,6 +226,47 @@ fixtures и демо-данных; тестовые записи, созданн
 
 Пороги: **горячий** ≥70, **тёплый** ≥38, остальные — холодные.
 
+### 5.4. Где хранится администратор и как его удалить
+
+Логин и пароль администратора лежат **в базе данных**, в таблице `admins`.
+Поэтому одна и та же учётная запись видна во всех браузерах на устройстве.
+`localStorage` каждого браузера хранит только JWT под ключом
+`aurelia_admin_token`, а не саму запись.
+
+Просмотр администраторов:
+
+```powershell
+docker compose exec -T db psql -U app_user -d applications_db `
+  -c "SELECT id, username, created_at FROM admins ORDER BY id;"
+```
+
+Удаление администратора (например, чтобы заново открыть регистрацию):
+
+```powershell
+docker compose exec -T db psql -U app_user -d applications_db `
+  -c "DELETE FROM admins; ALTER SEQUENCE admins_id_seq RESTART WITH 1;"
+```
+
+После этого проверьте:
+
+```powershell
+curl.exe -k https://localhost/api/auth/check
+# {"has_admin":false,"registration_open":true,"app_name":"Aurelia Advisory"}
+```
+
+Старые JWT станут недействительными: сервер проверяет администратора по `id`
+из токена. Если браузер ещё держит токен, нажмите **«Выйти»** в панели или
+очистите его вручную:
+
+```js
+localStorage.removeItem('aurelia_admin_token')
+```
+
+Отдельного API для удаления администратора нет — это сделано намеренно,
+регистрация разрешена только для первого администратора. Физически данные
+лежат в Docker-volume `elite-applications_postgres_data`; редактировать файлы
+volume вручную не нужно, используйте `psql` через `docker compose exec`.
+
 ## 6. Метрики и статистика
 
 ### 6.1. Что собирается
