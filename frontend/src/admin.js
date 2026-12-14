@@ -35,6 +35,7 @@ const servicesBody = document.querySelector("#services-body");
 const servicesEmpty = document.querySelector("#services-empty");
 const requestsList = document.querySelector("#requests-list");
 const requestsEmpty = document.querySelector("#requests-empty");
+const requestsMeta = document.querySelector("#requests-meta");
 
 const registerDialog = document.querySelector("#register-dialog");
 const registerForm = document.querySelector("#register-form");
@@ -427,6 +428,9 @@ function metricSummary(metric) {
 
 function renderRequests() {
   requestsList.replaceChildren();
+  if (requestsMeta) {
+    requestsMeta.textContent = `Всего заявок: ${requests.length}`;
+  }
 
   if (requests.length === 0) {
     requestsEmpty.hidden = false;
@@ -436,7 +440,7 @@ function renderRequests() {
   requestsEmpty.hidden = true;
   const fragment = document.createDocumentFragment();
 
-  for (const request of requests) {
+  requests.forEach((request, index) => {
     const card = document.createElement("article");
     card.className = "request-card";
 
@@ -466,6 +470,10 @@ function renderRequests() {
     const tags = document.createElement("div");
     tags.className = "request-card__tags";
 
+    const orderTag = document.createElement("span");
+    orderTag.className = "tag tag--soft";
+    orderTag.textContent = `№${index + 1}`;
+
     const budgetTag = document.createElement("span");
     budgetTag.className = "tag";
     budgetTag.textContent = request.budget;
@@ -478,7 +486,7 @@ function renderRequests() {
     dateTag.className = "tag tag--soft";
     dateTag.textContent = formatDateTime(request.created_at);
 
-    tags.append(budgetTag, metricTag, dateTag);
+    tags.append(orderTag, budgetTag, metricTag, dateTag);
     body.append(title, meta, contact, tags);
 
     const actions = document.createElement("div");
@@ -501,7 +509,7 @@ function renderRequests() {
     actions.append(viewButton, deleteButton);
     card.append(score, body, actions);
     fragment.append(card);
-  }
+  });
 
   requestsList.append(fragment);
 }
