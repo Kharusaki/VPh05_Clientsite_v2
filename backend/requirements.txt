@@ -3,3 +3,6 @@ uvicorn[standard]==0.54.0
 SQLAlchemy==2.1.10
 psycopg[binary]==3.3.10
 pydantic==2.14.4
+PyJWT==2.10.1
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1

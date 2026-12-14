@@ -10,7 +10,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 
 from core.database import init_db
-from routes import admin_settings, applications, behavior_metrics
+from routes import admin_settings, applications, auth, behavior_metrics, stats
 
 logging.basicConfig(
     level=logging.INFO,
@@ -31,16 +31,21 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Aurelia Applications API",
-    version="1.0.0",
-    description="Приватный API учебного сервиса заявок.",
+    version="2.0.0",
+    description=(
+        "Приватный API учебного сервиса заявок: JWT-авторизация, CRUD услуг, "
+        "поведенческие метрики и приоритизация лидов."
+    ),
     lifespan=lifespan,
 )
 
+app.include_router(auth.router)
 app.include_router(admin_settings.router)
 app.include_router(admin_settings.legacy_router)
 app.include_router(applications.router)
 app.include_router(applications.legacy_router)
 app.include_router(behavior_metrics.router)
+app.include_router(stats.router)
 
 
 @app.get("/health", tags=["system"])
@@ -54,7 +59,7 @@ def api_root() -> dict[str, str]:
     """Короткая информация о приватном API."""
     return {
         "service": "Aurelia Applications API",
-        "docs": "/docs",
+        "docs": "/docs (внутренний контур)",
         "health": "/health",
     }
 
