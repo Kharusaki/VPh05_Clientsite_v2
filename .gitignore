@@ -35,3 +35,11 @@ postgres_data/
 Thumbs.db
 .idea/
 .vscode/
+
+# Registry auth (generated)
+deploy/registry/auth/htpasswd
+
+# Other
+infra-deploy.zip
+*.docx
+
