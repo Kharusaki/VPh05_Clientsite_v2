@@ -58,7 +58,7 @@ Chromium покажет предупреждение о самоподписан
 Все команды — **из корня проекта**, где лежит `docker-compose.yml`.
 
 ```powershell
-cd C:\Users\Loyos\Desktop\Вайбкод\VPh05_Clientsite_v2
+cd C:\path\to\VPh05_Clientsite_v2
 
 # 1. Создать .env из шаблона (если ещё нет).
 Copy-Item .env.example .env
